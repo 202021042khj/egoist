@@ -1,0 +1,11 @@
+{
+  "name": "egoist",
+  "owner": { "name": "egoist" },
+  "plugins": [
+    {
+      "name": "egoist",
+      "source": "./",
+      "description": "작업 마무리(커밋 메시지 · 이슈 · 작업 기록 · 오늘 한 일)를 한 번에 쓰고, CLAUDE.md 규칙을 자동 검사로 돌린다."
+    }
+  ]
+}
