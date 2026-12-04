@@ -1,38 +1,65 @@
 # egoist
 
-Claude Code 플러그인. 작업을 마무리할 때 반복하는 두 가지를 맡는다.
+A Claude Code plugin for two chores you repeat whenever you wrap up work.
 
-| 명령 | 하는 일 |
+| Command | What it does |
 |---|---|
-| `/egoist:wrap [all\|commit\|issue\|note\|today]` | 마지막 커밋 이후 작업으로 커밋 메시지 · 이슈 제목과 본문 · 작업 기록 노트 · 오늘 한 일 한 줄을 **같은 사실에서** 한 번에 쓴다 |
-| `/egoist:rules [check\|sync\|init\|hook]` | `CLAUDE.md` 에 적은 규칙을 `.claude/rules.json` 검사로 옮기고, 코드가 지키는지 몇 초 만에 검사한다 |
+| `/egoist:report [all\|commit\|issue\|note\|today]` | Writes the commit message, issue title and body, work log note and one-line summary of the day **from the same facts** about the work since the last commit |
+| `/egoist:regulate [check\|sync\|init\|hook]` | Turns the rules written in `CLAUDE.md` into checks in `.claude/rules.json` and verifies the code follows them in seconds |
 
-커밋 · 푸시 · 이슈 등록은 하지 않는다. 글과 명령만 만든다.
+| `/egoist` | Turns egoist on or off; while on, a thin row of switches (report, regulate, auto-check) shows above the prompt |
 
-## 설치
+It never commits, pushes or opens issues. It only writes text and commands.
+
+Everything it writes for you (commit messages, issues, notes, summaries) comes out in your language: the language set in your settings, otherwise the language you use in the conversation.
+
+## Install
 
 ```powershell
-claude plugin marketplace add <이 저장소 주소 또는 폴더 경로>
+claude plugin marketplace add <repository URL or folder path>
 claude plugin install egoist@egoist
 ```
 
 - GitHub: `claude plugin marketplace add <owner>/egoist`
-- 사내 GitLab: `claude plugin marketplace add https://<호스트>/<그룹>/egoist.git` (`https://` 를 꼭 붙인다. 비공개 저장소는 내 git 인증으로 받는다)
-- 내 PC 폴더: `claude plugin marketplace add C:\경로\egoist`
-- 업데이트: `claude plugin marketplace update egoist` 후 `claude plugin update egoist@egoist`
+- Self-hosted GitLab: `claude plugin marketplace add https://<host>/<group>/egoist.git` (include `https://`; private repositories use your own git credentials)
+- Local folder: `claude plugin marketplace add C:\path\to\egoist`
+- Update: `claude plugin marketplace update egoist`, then `claude plugin update egoist@egoist`
 
-## wrap 설정
+## The egoist switches
 
-설정 없이도 돈다. 형식을 맞추려면 `templates/wrap.example.md` 를 복사해 고친다.
+While egoist is on, a thin dock sits just above the prompt: the cat mark and `egoist_` wordmark, then the switches, which show a filled lime dot and a bold name when on, a hollow dot and a dim name when off. Press × (or run `/egoist`) to turn egoist off, which also takes the dock away; run `/egoist` again to turn it back on. In a narrow window the dock drops the mark and divider and shortens the names (Rep · Reg · Auto), and wraps onto a second row when still too narrow. The switches are saved across sessions, and the status line shows `egoist: report on · regulate on`.
 
-- `~/.claude/wrap.md`: 개인 설정(언어 · 말투 · 기록 볼트 위치)
-- `<저장소>/.claude/wrap.md`: 팀 설정(브랜치 이름 · 이슈 틀 · 커밋 형식). 저장소에 커밋해 팀이 같이 쓴다.
+| Switch | Off means |
+|---|---|
+| egoist (× or `/egoist`) | The whole plugin is off: both commands say so, and the dock goes away; the other switches are kept for when you turn it back on |
+| report | `/egoist:report` does nothing and says it is off |
+| regulate | `/egoist:regulate` does nothing and says it is off; report skips its rules check |
+| auto-check | Claude cannot start regulate on its own; you can still type `/egoist:regulate` |
 
-같은 절(`## 커밋` 등)은 저장소 설정이 개인 설정을 덮는다. 커밋 메시지는 `.git/WRAP_COMMIT_MSG` 에 저장하고 `git commit -F` 명령을 보여 준다.
+The switches need a Claude Code version that loads plugin hooks modules (`hooks/register.tsx`). On older versions the two commands still work, without the switches.
 
-## rules: 규칙 파일
+## report settings
 
-`<저장소>/.claude/rules.json`. 처음에는 `/egoist:rules init` 이 `CLAUDE.md` 를 읽어 만들어 준다. 형식은 `skills/rules/SKILL.md` 의 '규칙 쓰는 법'.
+It works without settings. To match your formats, copy `templates/report.example.md` and edit it. Settings are plain prose in any language.
+
+- `~/.claude/report.md`: personal settings (language, tone, where notes go)
+- `<repository>/.claude/report.md`: team settings (branch naming, issue template, commit format). Commit it so the team shares it.
+
+For the same section (Commit and so on), the repository settings override the personal ones. The commit message is saved to `egoist/<repository>-COMMIT_MSG.txt` in the OS temp folder, and the `git commit -F` command is shown.
+
+Where the work log note goes depends on the connectors you have.
+
+| Connected | Behavior |
+|---|---|
+| Obsidian and Notion | Asks which one to use |
+| Only one | Asks to confirm writing there |
+| Neither | Writes Markdown to `<repository>/docs/worklog/` and suggests connecting one |
+
+Set `target: obsidian` (or `notion`, `markdown`) in the notes section of your settings to skip the question.
+
+## regulate: the rules file
+
+`<repository>/.claude/rules.json`. The first time, `/egoist:regulate init` builds it by reading `CLAUDE.md`. A repository with no `CLAUDE.md` (or no rules in it) gets rule candidates drawn from habits its code already mostly follows; the ones you pick go into `CLAUDE.md` first, then become checks. The format is described under 'Writing rules' in `skills/regulate/SKILL.md`.
 
 ```json
 {
@@ -40,53 +67,67 @@ claude plugin install egoist@egoist
   "rules": [
     {
       "id": "no-hook-in-component",
-      "title": "부품 파일(.tsx)에 훅을 정의하지 않는다",
-      "doc": "부품 파일(`.tsx` 컴포넌트)에는 훅을 정의하지 않는다",
+      "title": "Do not define hooks in component files (.tsx)",
+      "doc": "Do not define hooks in component (`.tsx`) files",
       "files": ["src/**/*.tsx"],
       "forbid": ["^[ \\t]*(?:export[ \\t]+)?const[ \\t]+use[A-Z]\\w*[ \\t]*="]
     },
-    { "id": "review-naming", "title": "화면 영역 컴포넌트는 …Section 접미사", "doc": "…Section 접미사를 쓰고" }
+    { "id": "review-naming", "title": "Section components use the …Section suffix", "doc": "use the `…Section` suffix" }
   ]
 }
 ```
 
-- 검사가 있는 규칙(`forbid` · `require` · `forbidFile` · `maxLines`)은 검사기가, 검사가 없는 규칙은 Claude 가 확인한다.
-- `doc` 은 문서의 근거 문장이다. 문서에서 그 문장이 사라지면 검사기가 경고해서, 문서와 검사가 어긋나는 것을 잡는다.
-- 예외 한 줄: 그 줄 끝에 `rules-ignore <id>`, 또는 윗줄에 `rules-ignore-next-line <id>`. 파일 전체: `rules-ignore-file <id>`.
+- Rules with a check (`forbid`, `require`, `forbidFile`, `maxLines`) are verified by the checker; rules without one are verified by Claude.
+- `doc` is the source sentence in the docs. If it disappears from the docs the checker warns, catching docs and checks that drifted apart. Rules can be written in any language; `doc` must match the docs verbatim.
+- One-line exception: `rules-ignore <id>` at the end of the line, or `rules-ignore-next-line <id>` on the line above. Whole file: `rules-ignore-file <id>`.
 
-### 공통 규칙 묶음으로 시작하기
+### Starting from the common bundle
 
-새 프로젝트는 `templates/rules.common.json`(React + TypeScript 공통 규칙 32개 = 자동 검사 19 + 사람 확인 13, 스타일 방식 · Vite/Next 상관없음)으로 시작할 수 있다.
+New projects can start from `templates/rules.common.json` (32 common React + TypeScript rules = 19 automated + 13 manual, independent of styling approach and of Vite or Next).
 
-1. `templates/rules.common.json` → 저장소의 `.claude/rules.json` 으로 복사
-2. `templates/rules.common.md` 내용을 저장소 `CLAUDE.md` 에 붙이기(규칙의 근거 문장이라 붙이지 않으면 근거 경고가 난다)
-3. 맞지 않는 규칙은 지우고, 그 프로젝트만의 규칙은 `/egoist:rules sync` 로 더하기
+1. Copy `templates/rules.common.json` to the repository's `.claude/rules.json`
+2. Append `templates/rules.common.md` to the repository's `CLAUDE.md` (it holds the rules' source sentences; without it you get doc warnings)
+3. Remove rules that do not fit, and add the project's own rules with `/egoist:regulate sync`
 
-`/egoist:rules init` 이 이 과정을 안내한다. 습관이 다른 저장소(shadcn 식 kebab-case 파일 이름, `export default function`)에서는 `component-file-pascal` · `no-function-declaration` · `export-default-after-const` 가 많이 걸린다. 받아들일지, `level: "warn"` 으로 낮출지, 지울지 정한다.
+`/egoist:regulate init` walks you through this. In repositories with different habits (shadcn-style kebab-case file names, `export default function`), `component-file-pascal`, `no-function-declaration` and `export-default-after-const` fire a lot. Decide whether to accept them, lower them to `level: "warn"`, or remove them. The bundle is offered only to React + TypeScript repositories.
 
-### 검사기만 따로 쓰기
+### Adopting rules in a repository that grew without them
 
-검사기는 외부 패키지 없는 파일 하나(`skills/rules/scripts/rules-check.mjs`, Node 18 이상)다. 저장소에 복사해 pre-push 나 CI 에 걸 수 있다.
+A first check there can report hundreds of violations. Record them as a baseline instead of fixing them all first:
+
+```powershell
+node skills/regulate/scripts/rules-check.mjs --baseline
+```
+
+This writes every current violation to `.claude/rules-baseline.json`; later runs hide those and report only new ones. A recorded line is matched by rule, file and line text, not line number, so edits elsewhere in the file do not bring it back. Commit the baseline with the rules file, and run `--baseline` again after fixing old violations to drop them.
+
+### Using the checker on its own
+
+The checker is a single dependency-free file (`skills/regulate/scripts/rules-check.mjs`, Node 18+). Copy it into a repository to run it on pre-push or in CI.
 
 ```powershell
 node scripts/rules-check.mjs --changed
 ```
 
-| 옵션 | 뜻 |
+| Option | Meaning |
 |---|---|
-| (없음) | 전체 파일 |
-| `--changed` | 올리지 않은 커밋 + 작업 중 변경 + 새 파일 |
-| `--changed main` | `main` 과 갈라진 뒤 바뀐 파일(upstream 이 없으면 `--changed` 도 origin 기본 브랜치 · main · master 를 기준으로 삼는다) |
-| `--rule <id>` | 규칙 하나만 |
-| `--list` | 규칙 목록(✓ 자동 · · 사람 확인) |
-| `--json` | 기계용 출력 |
-| `--config <경로>` | 규칙 파일 위치(기본 `.claude/rules.json`) |
+| (none) | every file (`/egoist:regulate check` is a full check too) |
+| `--changed` | unpushed commits + working changes + new files |
+| `--changed main` | files changed since branching from `main` (without an upstream, `--changed` also falls back to origin's default branch, main or master) |
+| `--rule <id>` | a single rule |
+| `--list` | list rules (✓ automated · `·` manual) |
+| `--json` | machine-readable output |
+| `--config <path>` | rules file location (default `.claude/rules.json`) |
+| `--baseline` | record every current violation in `rules-baseline.json` next to the rules file; later runs report only new ones (full check only) |
 
-종료 코드: 0 통과(경고만 있어도) · 1 오류 수준 위반 · 2 규칙 파일 문제.
+Exit codes: 0 pass (even with warnings) · 1 error-level violations · 2 rules file problem.
 
-## 개발
+The first line reports how many files are covered by automated rules. 0 means nothing matched, so nothing was checked. A BOM at the start of the rules file or a source file is ignored, files over 2MB are skipped and listed, and a file reached twice through a linked (symlink or junction) folder is checked once.
+
+## Development
 
 ```powershell
-node --test "tests/*.test.mjs"
+node --test tests/rules-check.test.mjs
+claude plugin test .
 claude plugin validate .
 ```

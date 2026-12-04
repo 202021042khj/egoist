@@ -5,8 +5,8 @@
   "rules": [
     {
       "id": "common.no-hook-in-component",
-      "title": "부품 파일(.tsx)에 훅을 정의하지 않는다",
-      "doc": "부품 파일(`.tsx` 컴포넌트)에는 훅을 정의하지 않는다",
+      "title": "Do not define hooks in component files (.tsx)",
+      "doc": "Do not define hooks in component (`.tsx`) files",
       "level": "error",
       "files": [
         "**/*.tsx"
@@ -22,12 +22,12 @@
       "forbid": [
         "^[ \\t]*(?:export[ \\t]+)?(?:const|let|function)[ \\t]+use[A-Z]\\w*[ \\t]*[=(<]"
       ],
-      "message": "훅은 쓰는 부품 가까운 폴더의 use<이름>.ts 로 뺀다"
+      "message": "Move the hook to use<Name>.ts in a folder near the components that use it"
     },
     {
       "id": "common.component-file-exports",
-      "title": "컴포넌트 파일(.tsx)은 컴포넌트와 타입만 내보낸다",
-      "doc": "컴포넌트 파일은 컴포넌트(와 타입)만 내보낸다",
+      "title": "Component files (.tsx) export only components and types",
+      "doc": "Component files export only components (and types)",
       "level": "error",
       "files": [
         "**/*.tsx"
@@ -44,12 +44,12 @@
       "forbid": [
         "^export[ \\t]+(?:async[ \\t]+)?(?:const|let|var|function|class|enum)[ \\t]+(?!use[A-Z])(?!(?:metadata|viewport|generateMetadata|generateViewport|generateStaticParams|generateImageMetadata|generateSitemaps|revalidate|dynamic|dynamicParams|fetchCache|runtime|preferredRegion|maxDuration|experimental_ppr|alt|size|contentType|config|getServerSideProps|getStaticProps|getStaticPaths|loader|clientLoader|action|clientAction|meta|links|headers|handle|shouldRevalidate|router|routes)\\b)(?![A-Z]\\w*[a-z]\\w*\\b|[A-Z]\\b)\\w+"
       ],
-      "message": "계산은 lib.ts, 고정 값은 constants.ts 로 뺀다(훅 · Context 는 각 규칙이 본다)"
+      "message": "Move calculations to lib.ts and fixed values to constants.ts (hooks and Context have their own rules)"
     },
     {
       "id": "common.tsx-no-reexport",
-      "title": "re-export 묶음 파일은 .tsx 가 아니라 .ts 로 둔다",
-      "doc": "JSX 없는 묶음(re-export) 파일은 `.ts`로 둔다",
+      "title": "Keep re-export files as .ts, not .tsx",
+      "doc": "Keep re-export (barrel) files without JSX as `.ts`",
       "level": "error",
       "files": [
         "**/*.tsx"
@@ -65,12 +65,12 @@
         "^export[ \\t]*\\*",
         "^export[ \\t]*(?:type[ \\t]+)?\\{[^}]*\\}[ \\t]*from\\b"
       ],
-      "message": "JSX 없는 묶음 파일은 확장자를 .ts 로 바꾸고, 컴포넌트 파일은 다른 파일을 다시 내보내지 않는다"
+      "message": "Rename barrel files without JSX to .ts; component files do not re-export other files"
     },
     {
       "id": "common.context-own-file",
-      "title": "Context 객체는 *Context.ts 파일에 따로 둔다",
-      "doc": "Context 객체는 `*Context.ts` 파일에 따로 두고",
+      "title": "Put each Context object in its own *Context.ts file",
+      "doc": "Put each Context object in its own `*Context.ts` file",
       "level": "error",
       "files": [
         "**/*.{ts,tsx}"
@@ -86,12 +86,12 @@
       "forbid": [
         "\\bcreateContext[ \\t]*[<(]"
       ],
-      "message": "createContext 는 <이름>Context.ts 로, Provider 는 <이름>Provider.tsx, 읽는 훅은 use<이름>.ts 로 나눈다"
+      "message": "Split into <Name>Context.ts for createContext, <Name>Provider.tsx for the Provider and use<Name>.ts for the reading hook"
     },
     {
       "id": "common.context-file-only-context",
-      "title": "*Context.ts 에는 Provider · 읽는 훅을 두지 않는다",
-      "doc": "Provider 컴포넌트(`*Provider.tsx`)와 읽는 훅(`use*.ts`)도 각각 다른 파일로 둔다",
+      "title": "*Context.ts holds neither the Provider nor the reading hook",
+      "doc": "keep the Provider component (`*Provider.tsx`) and the reading hook (`use*.ts`) in separate files",
       "level": "error",
       "files": [
         "**/*Context.ts"
@@ -107,17 +107,17 @@
         "^[ \\t]*(?:export[ \\t]+)?(?:const|function)[ \\t]+use[A-Z]\\w*",
         "\\buseContext[ \\t]*\\("
       ],
-      "message": "읽는 훅은 use<이름>.ts 로 뺀다"
+      "message": "Move the reading hook to use<Name>.ts"
     },
     {
       "id": "common.context-name-prefix",
-      "title": "Context · Provider · 읽는 훅 세 파일 이름은 같은 머리말로 맞춘다",
-      "doc": "Context 세 파일 이름은 같은 머리말로 맞춘다"
+      "title": "Context, Provider and reading hook files share the same prefix",
+      "doc": "Give the three Context files the same prefix"
     },
     {
       "id": "common.no-hook-in-lib",
-      "title": "lib/ 에는 훅을 두지 않는다",
-      "doc": "`lib/` 에는 함수 · 상수만 두고 훅과 `.tsx` 는 두지 않는다",
+      "title": "No hooks in lib/",
+      "doc": "`lib/` holds only functions and constants, never hooks or `.tsx` files",
       "level": "error",
       "files": [
         "**/lib/**/*.{ts,tsx,js,jsx}"
@@ -132,23 +132,23 @@
       "forbid": [
         "^[ \\t]*(?:export[ \\t]+)?(?:const|function)[ \\t]+use[A-Z]\\w*"
       ],
-      "message": "공용 훅은 hooks/use<이름>.ts 로 옮긴다"
+      "message": "Move shared hooks to hooks/use<Name>.ts"
     },
     {
       "id": "common.no-tsx-in-lib",
-      "title": "lib/ 에 .tsx 를 두지 않는다",
-      "doc": "`lib/` 에는 함수 · 상수만 두고 훅과 `.tsx` 는 두지 않는다",
+      "title": "No .tsx files in lib/",
+      "doc": "`lib/` holds only functions and constants, never hooks or `.tsx` files",
       "level": "error",
       "files": [
         "**/lib/**/*.{tsx,jsx}"
       ],
       "forbidFile": true,
-      "message": "부품은 components/ 로 옮긴다"
+      "message": "Move components to components/"
     },
     {
       "id": "common.hooks-only-hooks",
-      "title": "hooks/ 에는 훅만 내보낸다",
-      "doc": "`hooks/` 에는 훅만 모은다",
+      "title": "hooks/ exports only hooks",
+      "doc": "`hooks/` holds only hooks",
       "level": "error",
       "files": [
         "**/hooks/**/*.{ts,tsx,js,jsx}"
@@ -163,12 +163,12 @@
       "forbid": [
         "^export[ \\t]+(?:async[ \\t]+)?(?:const|let|var|function|class|enum)[ \\t]+(?!use[A-Z])\\w+"
       ],
-      "message": "함수 · 상수는 lib/ 로 옮긴다"
+      "message": "Move functions and constants to lib/"
     },
     {
       "id": "common.constants-no-functions",
-      "title": "constants/ 에는 함수를 두지 않는다",
-      "doc": "`constants/` 에는 값만 두고 함수는 두지 않는다",
+      "title": "No functions in constants/",
+      "doc": "`constants/` holds only values, never functions",
       "level": "error",
       "files": [
         "**/constants/**/*.{ts,tsx,js,jsx}"
@@ -184,12 +184,12 @@
         "^[ \\t]*(?:export[ \\t]+)?(?:async[ \\t]+)?function\\b",
         "^[ \\t]*(?:export[ \\t]+)?const[ \\t]+\\w+[ \\t]*(?::[^=\\n]+)?=[ \\t]*(?:async[ \\t]+)?(?:\\([^)\\n]*\\)|\\w+)[ \\t]*(?::[^=\\n]+)?=>"
       ],
-      "message": "계산 함수는 lib/ 로 옮긴다"
+      "message": "Move calculations to lib/"
     },
     {
       "id": "common.skeleton-own-file",
-      "title": "로딩 스켈레톤은 *Skeleton.tsx 파일로 분리한다",
-      "doc": "로딩 스켈레톤은 별도 `*Skeleton.tsx` 파일로 분리한다",
+      "title": "Put loading skeletons in their own *Skeleton.tsx file",
+      "doc": "Put each loading skeleton in its own `*Skeleton.tsx` file",
       "level": "error",
       "files": [
         "**/*.tsx"
@@ -206,12 +206,12 @@
       "forbid": [
         "^[ \\t]*(?:export[ \\t]+)?(?:const|function)[ \\t]+(?=[A-Z])\\w*Skeleton\\w*[ \\t]*[=(<:]"
       ],
-      "message": "<이름>Skeleton.tsx 로 옮긴다"
+      "message": "Move it to <Name>Skeleton.tsx"
     },
     {
       "id": "common.component-file-pascal",
-      "title": "컴포넌트 파일명은 파스칼 케이스",
-      "doc": "컴포넌트 파일명은 파스칼 케이스로 짓고",
+      "title": "Component file names are PascalCase",
+      "doc": "Name component files in PascalCase",
       "level": "error",
       "files": [
         "**/components/**/{a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z}*.tsx",
@@ -226,37 +226,37 @@
         "**/*.stories.*"
       ],
       "forbidFile": true,
-      "message": "파일명을 내보내는 컴포넌트 이름(PascalCase)으로 바꾼다"
+      "message": "Rename the file after the exported component (PascalCase)"
     },
     {
       "id": "common.one-component-per-file",
-      "title": "한 파일이 영역 컴포넌트 여러 개를 내보내지 않는다(파일명 = 컴포넌트 이름)",
-      "doc": "한 파일이 영역 컴포넌트 여러 개를 내보내지 않는다"
+      "title": "A file does not export several section components (file name = component name)",
+      "doc": "A file does not export several section components"
     },
     {
       "id": "common.section-suffix",
-      "title": "화면의 독립 영역 컴포넌트는 …Section 접미사를 쓴다",
-      "doc": "화면의 독립 영역 컴포넌트는 `…Section` 접미사를 쓴다"
+      "title": "Independent section components of a screen use the …Section suffix",
+      "doc": "Independent section components of a screen use the `…Section` suffix"
     },
     {
       "id": "common.shared-calc-in-lib",
-      "title": "같이 쓰는 계산은 lib.ts, 정적 데이터는 constants.ts, 임시 데이터는 mockData.ts 로 뺀다",
-      "doc": "여러 부품이 같이 쓰는 계산은 `lib.ts`"
+      "title": "Shared calculations go in lib.ts, static data in constants.ts, temporary data in mockData.ts",
+      "doc": "Move calculations shared by several components to `lib.ts`"
     },
     {
       "id": "common.api-file-contents",
-      "title": "api 파일에는 호출과 요청 · 응답 타입만 둔다",
-      "doc": "api 파일에는 호출과 요청 · 응답 타입만 둔다"
+      "title": "API files hold only calls and request and response types",
+      "doc": "API files hold only calls and request and response types"
     },
     {
       "id": "common.one-request-one-hook",
-      "title": "같은 요청은 데이터 훅 하나로만 부르고 다른 곳은 그 훅을 가져다 쓴다",
-      "doc": "같은 요청은 데이터 훅 하나로만 부르고"
+      "title": "Call each request through a single data hook that every other place reuses",
+      "doc": "Call each request through a single data hook"
     },
     {
       "id": "common.no-function-declaration",
-      "title": "function 선언 대신 화살표 함수(const X = () => {})를 쓴다",
-      "doc": "화살표 함수로 쓰고 `function` 선언을 쓰지 않는다",
+      "title": "Use arrow functions (const X = () => {}) instead of function declarations",
+      "doc": "arrow functions; do not use `function` declarations",
       "level": "error",
       "files": [
         "**/*.{ts,tsx,js,jsx,mjs,cjs}"
@@ -272,12 +272,12 @@
       "forbid": [
         "^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:async[ \\t]+)?function(?=[ \\t]+[A-Za-z_$]|[ \\t]*[(<])"
       ],
-      "message": "const X = (...) => {} 로 바꾼다(제너레이터 function* 는 예외)"
+      "message": "Rewrite as const X = (...) => {} (generator function* is the exception)"
     },
     {
       "id": "common.export-default-after-const",
-      "title": "export default 는 const 선언 뒤 이름으로 따로 내보낸다",
-      "doc": "`export default`는 `const` 선언 뒤 이름으로 따로 내보낸다",
+      "title": "Export default separately by name after the const declaration",
+      "doc": "Export `export default` separately by name after the `const` declaration",
       "level": "error",
       "files": [
         "**/*.{ts,tsx,js,jsx,mjs,cjs}"
@@ -293,12 +293,12 @@
       "forbid": [
         "^[ \\t]*export[ \\t]+default[ \\t]+(?![A-Za-z_$][\\w$]*[ \\t]*;?[ \\t]*(?:\\/\\/.*|\\/\\*.*)?\\r?$)"
       ],
-      "message": "const X = ... 로 선언한 뒤 export default X"
+      "message": "Declare const X = ... then export default X"
     },
     {
       "id": "common.prefer-array-methods",
-      "title": "단순 반복은 for 문 대신 map · filter · reduce · flatMap",
-      "doc": "단순 반복에는 `for`문 대신 `map` · `filter` · `reduce` · `flatMap`을 쓴다",
+      "title": "Use map, filter, reduce or flatMap instead of for loops for simple iteration",
+      "doc": "Use `map` · `filter` · `reduce` · `flatMap` instead of `for` loops for simple iteration",
       "level": "warn",
       "files": [
         "**/*.{ts,tsx}"
@@ -313,22 +313,22 @@
       "forbid": [
         "^[ \\t]*for[ \\t]*\\("
       ],
-      "message": "단순 반복이면 배열 함수로 바꾸고, 중간에 멈춰야 하는 반복이면 그대로 둔다"
+      "message": "Use an array method for simple iteration; keep the loop if it must stop early"
     },
     {
       "id": "common.props-same-name",
-      "title": "Props 이름은 넘기는 변수 · 함수 이름과 같게 한다(onX={onX}, setX={setX})",
-      "doc": "Props 이름은 넘기는 변수 · 함수 이름과 같게 한다"
+      "title": "Name props after the variable or function being passed (onX={onX}, setX={setX})",
+      "doc": "Name props after the variable or function being passed"
     },
     {
       "id": "common.import-order",
-      "title": "import 순서: react → 라이브러리 → @/ → ../ → ./ → 스타일 파일(ESLint import/order 가 있으면 그것이 검사)",
-      "doc": "import 순서는 react → 라이브러리 → 공용 별칭(`@/…`) → 상위 폴더(`../`) → 같은 폴더(`./`) → 스타일 파일(맨 끝)로 한다"
+      "title": "Import order: react → libraries → @/ → ../ → ./ → style files (checked by ESLint import/order if present)",
+      "doc": "Order imports as react → libraries → shared alias (`@/…`) → parent folders (`../`) → same folder (`./`) → style files (last)"
     },
     {
       "id": "common.no-html-render",
-      "title": "본문을 HTML 로 그리지 않는다(dangerouslySetInnerHTML · innerHTML 금지)",
-      "doc": "본문은 일반 텍스트로만 그리고 `dangerouslySetInnerHTML` · `innerHTML` 을 쓰지 않는다",
+      "title": "Do not render body text as HTML (no dangerouslySetInnerHTML or innerHTML)",
+      "doc": "Render body text as plain text only; do not use `dangerouslySetInnerHTML` or `innerHTML`",
       "level": "error",
       "files": [
         "**/*.{ts,tsx,js,jsx,mjs,cjs}"
@@ -346,12 +346,12 @@
         "\\.(?:inner|outer)HTML[ \\t]*=(?!=)",
         "insertAdjacentHTML"
       ],
-      "message": "일반 텍스트 + white-space: pre-wrap 으로 그린다. HTML 렌더링은 XSS 방어 정책 합의 후"
+      "message": "Render plain text with white-space: pre-wrap. Render HTML only after agreeing on an XSS policy"
     },
     {
       "id": "common.no-raw-error-message",
-      "title": "e.message 를 화면 · 토스트에 직접 내지 않는다",
-      "doc": "오류 객체의 `e.message` 를 화면 · 토스트에 직접 내지 않는다",
+      "title": "Do not show e.message directly on screen or in a toast",
+      "doc": "Do not show an error object's `e.message` directly on screen or in a toast",
       "level": "error",
       "files": [
         "**/*.{ts,tsx,jsx}"
@@ -367,37 +367,37 @@
         "\\{[ \\t]*(?:e|err|error|ex|reason)\\.message[ \\t]*\\}",
         "\\b(?:toast(?:\\.\\w+)?|alert|notify(?:\\.\\w+)?|set[A-Z]\\w*)\\([ \\t]*(?:e|err|error|ex|reason)\\.message\\b(?![ \\t]*\\.)"
       ],
-      "message": "사용자용 문구로 바꿔 보인다(오류 종류로 정해 둔 문구, 서버 원문은 걸러서)"
+      "message": "Show user-facing wording (fixed wording per error kind, server text filtered)"
     },
     {
       "id": "common.backend-error-in-screen",
-      "title": "백엔드 실패는 오류 경계로 던지지 않고 화면이 오류 상태로 그린다",
-      "doc": "백엔드 실패는 오류 경계로 던지지 않고 화면이 오류 상태로 그린다"
+      "title": "Do not throw backend failures to an error boundary; the screen renders an error state",
+      "doc": "Do not throw backend failures to an error boundary; the screen renders an error state"
     },
     {
       "id": "common.regression-test",
-      "title": "고친 버그는 그 입력으로 테스트를 남긴다",
-      "doc": "고친 버그는 다시 깨지지 않게 그 입력으로 테스트를 남긴다"
+      "title": "For every bug fixed, add a test with that input",
+      "doc": "For every bug fixed, add a test with that input so it does not break again"
     },
     {
       "id": "common.no-disabled-submit",
-      "title": "필수값이 비었다고 제출 버튼을 disabled 로 막지 않는다(보내는 중에만)",
-      "doc": "필수 입력이 비어 있다고 제출 버튼을 `disabled`로 막지 않는다"
+      "title": "Do not disable the submit button because required fields are empty (only while submitting)",
+      "doc": "Do not block the submit button with `disabled` because required fields are empty"
     },
     {
       "id": "common.required-aria-invalid",
-      "title": "필수 칸 라벨에 필수 표시, 오류 칸에 aria-invalid",
-      "doc": "필수 칸 라벨에는 필수 표시를 붙이고 오류 칸에는 `aria-invalid`를 단다"
+      "title": "Mark required labels as required and set aria-invalid on fields with errors",
+      "doc": "Mark required field labels as required and set `aria-invalid` on fields with errors"
     },
     {
       "id": "common.leave-guard",
-      "title": "작성 중 이탈은 beforeunload 경고 + 이탈 확인 모달",
-      "doc": "작성 중 내용이 바뀐 채 떠나면 `beforeunload` 경고와 이탈 확인 모달을 함께 둔다"
+      "title": "Leaving with unsaved changes shows a beforeunload warning and a leave confirmation modal",
+      "doc": "When the user leaves with unsaved changes, show both a `beforeunload` warning and a leave confirmation modal"
     },
     {
       "id": "common.no-outline-none",
-      "title": "outline: none 을 쓰지 않는다(초점 링은 투명하게 바꾼다)",
-      "doc": "`outline: none` 은 쓰지 않는다",
+      "title": "Do not use outline: none (make the focus ring transparent)",
+      "doc": "Do not use `outline: none`",
       "level": "warn",
       "files": [
         "**/*.{css,scss}"
@@ -405,12 +405,12 @@
       "forbid": [
         "outline(?:-style)?[ \\t]*:[ \\t]*(?:none|0(?:px)?)[ \\t]*(?:[;!}]|\\r?$)"
       ],
-      "message": "outline-color: transparent 로 링을 투명하게 하고(고대비에서 보이게) 초점은 테두리 등으로 보인다"
+      "message": "Use outline-color: transparent so the ring still shows in high-contrast mode, and show focus with a border or similar"
     },
     {
       "id": "common.zero-with-unit",
-      "title": "길이 0 에도 단위를 붙인다(0px)",
-      "doc": "길이 `0`에도 단위를 붙인다(`0px`)",
+      "title": "Give lengths of 0 a unit (0px)",
+      "doc": "Give lengths of `0` a unit too (`0px`)",
       "level": "warn",
       "files": [
         "**/*.{css,scss}"
@@ -418,12 +418,12 @@
       "forbid": [
         "^[ \\t]*(?:(?:margin|padding|inset|scroll-margin|scroll-padding)(?:-[a-z]+)*|top|right|bottom|left|gap|row-gap|column-gap|(?:min-|max-)?(?:width|height|block-size|inline-size)|border(?:-[a-z]+)*-(?:width|radius)|border-radius|outline-(?:offset|width)|letter-spacing|text-indent|transform-origin|flex-basis|translate)[ \\t]*:[^;{}\\n]*?(?<![\\w.#%-])0(?![\\w.%)])"
       ],
-      "message": "0 을 0px 로 바꾼다"
+      "message": "Change 0 to 0px"
     },
     {
       "id": "common.reduced-motion",
-      "title": "@keyframes · animation 을 쓰는 CSS 파일에는 prefers-reduced-motion 처리를 둔다",
-      "doc": "애니메이션을 쓰는 CSS 파일은 `@media (prefers-reduced-motion: reduce)`를 존중한다",
+      "title": "CSS files with @keyframes or animation handle prefers-reduced-motion",
+      "doc": "CSS files with animations respect `@media (prefers-reduced-motion: reduce)`",
       "level": "warn",
       "files": [
         "**/*.{css,scss}"
@@ -431,7 +431,7 @@
       "forbid": [
         "^(?<![\\s\\S])(?![\\s\\S]*prefers-reduced-motion)[\\s\\S]*?(?:@keyframes|animation(?:-name)?[ \\t]*:(?![ \\t]*none[ \\t]*(?:[;}!]|\\r?$)))"
       ],
-      "message": "@media (prefers-reduced-motion: reduce) 에서 animation 을 끄거나 줄인다"
+      "message": "Turn off or reduce animation under @media (prefers-reduced-motion: reduce)"
     }
   ]
 }

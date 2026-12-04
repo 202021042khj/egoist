@@ -1,4 +1,4 @@
-// node --test tests/
+// node --test tests/rules-check.test.mjs
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -7,32 +7,32 @@ import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { checkText, globToRegExp, missingDocs, ruleMatchesPath, runRules, validateConfig } from '../skills/rules/scripts/rules-check.mjs'
+import { applyBaseline, checkText, globToRegExp, makeBaseline, missingDocs, ruleMatchesPath, runRules, validateConfig } from '../skills/regulate/scripts/rules-check.mjs'
 
-const SCRIPT = fileURLToPath(new URL('../skills/rules/scripts/rules-check.mjs', import.meta.url))
+const SCRIPT = fileURLToPath(new URL('../skills/regulate/scripts/rules-check.mjs', import.meta.url))
 
 describe('globToRegExp', () => {
-  const ok = (g, p) => assert.ok(globToRegExp(g).test(p), `${g} 가 ${p} 에 맞아야 함`)
-  const no = (g, p) => assert.ok(!globToRegExp(g).test(p), `${g} 가 ${p} 에 맞으면 안 됨`)
-  it('** 는 여러 단계, * 는 한 단계', () => {
+  const ok = (g, p) => assert.ok(globToRegExp(g).test(p), `${g} should match ${p}`)
+  const no = (g, p) => assert.ok(!globToRegExp(g).test(p), `${g} should not match ${p}`)
+  it('** spans folders, * stays in one', () => {
     ok('src/**/*.tsx', 'src/a/b/C.tsx')
     ok('src/**/*.tsx', 'src/C.tsx')
     no('src/*.tsx', 'src/a/C.tsx')
     ok('src/**', 'src/a/b.ts')
     no('src/**/*.tsx', 'lib/C.tsx')
   })
-  it('빗금 없는 패턴은 파일 이름에만', () => {
+  it('a pattern without a slash matches the file name only', () => {
     ok('*.css', 'src/a/b.module.css')
     no('*.css', 'src/a/b.ts')
   })
-  it('{a,b} 와 ? 와 점 이스케이프', () => {
+  it('{a,b}, ? and escaped dots', () => {
     ok('src/**/*.{ts,tsx}', 'src/x.ts')
     ok('src/**/*.{ts,tsx}', 'src/x.tsx')
     no('src/**/*.{ts,tsx}', 'src/x.js')
     ok('a?.ts', 'ab.ts')
     no('a.ts', 'abts')
   })
-  it('중괄호 안 ? 도 한 글자, 앞 빗금 · 끝 빗금', () => {
+  it('? inside braces is one character; leading and trailing slashes', () => {
     no('{a?,b}.ts', '.ts')
     ok('{a?,b}.ts', 'ax.ts')
     ok('/src/**', 'src/a.ts')
@@ -41,7 +41,7 @@ describe('globToRegExp', () => {
 })
 
 describe('ruleMatchesPath', () => {
-  it('files 와 exclude', () => {
+  it('files and exclude', () => {
     const rule = { files: ['src/**/*.tsx'], exclude: ['**/Parts.tsx'] }
     assert.equal(ruleMatchesPath(rule, 'src/a/X.tsx'), true)
     assert.equal(ruleMatchesPath(rule, 'src/a/Parts.tsx'), false)
@@ -51,14 +51,14 @@ describe('ruleMatchesPath', () => {
 
 describe('checkText', () => {
   const hook = { id: 'no-hook', title: 't', files: ['**/*.tsx'], forbid: '^\\s*(?:export\\s+)?const\\s+use[A-Z]\\w*\\s*=' }
-  it('위반 줄 번호를 센다', () => {
+  it('counts violation line numbers', () => {
     const text = 'import x\n\nconst useFoo = () => 1\nexport const useBar = () => 2\nconst Box = () => null\n'
     assert.deepEqual(
       checkText(hook, text).map((v) => v.line),
       [3, 4],
     )
   })
-  it('같은 줄 · 윗줄 무시 주석과 파일 무시', () => {
+  it('same-line and previous-line ignore comments, and file ignore', () => {
     const text = 'const useA = 1 // rules-ignore no-hook\n// rules-ignore-next-line no-hook\nconst useB = 2\nconst useC = 3\n'
     assert.deepEqual(
       checkText(hook, text).map((v) => v.line),
@@ -67,14 +67,14 @@ describe('checkText', () => {
     assert.deepEqual(checkText(hook, '// rules-ignore-file no-hook\nconst useA = 1\n'), [])
     assert.equal(checkText(hook, '// rules-ignore-file other\nconst useA = 1\n').length, 1)
   })
-  it('코드 줄 끝의 무시 주석은 다음 줄까지 번지지 않는다', () => {
+  it('an ignore comment at the end of a code line does not leak to the next line', () => {
     assert.deepEqual(
       checkText(hook, 'const useA = 1 // rules-ignore no-hook\nconst useB = 2\n').map((v) => v.line),
       [2],
     )
     assert.deepEqual(checkText(hook, '// rules-ignore no-hook\nconst useB = 2\n'), [])
   })
-  it('파일 무시는 id 가 정확히 같을 때만, 한 줄 안에서만', () => {
+  it('file ignore needs the exact id on a single line', () => {
     const r = (id) => ({ ...hook, id })
     assert.equal(checkText(r('hook'), '// rules-ignore-file no-hook\nconst useA = 1\n').length, 1)
     assert.equal(checkText(r('no-hook'), '// rules-ignore-file no-hook-x\nconst useA = 1\n').length, 1)
@@ -83,30 +83,30 @@ describe('checkText', () => {
     const fetchRule = { id: 'fetch', title: 't', files: ['*'], forbid: 'fetch\\(' }
     assert.equal(checkText(fetchRule, '// rules-ignore-file other\nfetch(x)\n').length, 1)
   })
-  it('빈 문자열에 맞는 패턴이 파일 끝 너머 줄을 알리지 않는다', () => {
+  it('a pattern matching the empty string does not report a line past the end of file', () => {
     const rule = { id: 'r', title: 't', files: ['*'], forbid: '^(?!x)' }
     assert.deepEqual(
       checkText(rule, 'a\nx\nb\n').map((v) => v.line),
       [1, 3],
     )
   })
-  it('여러 줄 패턴도 시작 줄로 알린다', () => {
+  it('multi-line patterns report their starting line', () => {
     const rule = { id: 'r', title: 't', files: ['*'], forbid: 'foo\\nbar' }
     assert.deepEqual(
       checkText(rule, 'a\nfoo\nbar\n').map((v) => v.line),
       [2],
     )
   })
-  it('flags 로 대소문자 무시', () => {
+  it('flags enable case-insensitive matching', () => {
     const rule = { id: 'r', title: 't', files: ['*'], forbid: '#fff\\b', flags: 'i' }
     assert.equal(checkText(rule, 'color: #FFF;').length, 1)
   })
-  it('require 는 없을 때만 위반', () => {
-    const rule = { id: 'r', title: 't', files: ['*'], require: ['^// 역할'] }
-    assert.equal(checkText(rule, '// 역할: x\n').length, 0)
+  it('require fails only when missing', () => {
+    const rule = { id: 'r', title: 't', files: ['*'], require: ['^// role'] }
+    assert.equal(checkText(rule, '// role: x\n').length, 0)
     assert.equal(checkText(rule, 'x\n').length, 1)
   })
-  it('maxLines 는 마지막 빈 줄을 세지 않는다', () => {
+  it('maxLines does not count the trailing empty line', () => {
     const rule = { id: 'r', title: 't', files: ['*'], maxLines: 2 }
     assert.equal(checkText(rule, 'a\nb\n').length, 0)
     assert.equal(checkText(rule, 'a\nb\nc\n').length, 1)
@@ -114,10 +114,10 @@ describe('checkText', () => {
 })
 
 describe('runRules', () => {
-  it('forbidFile · manual · 파일 걸러내기', () => {
+  it('forbidFile, manual rules and file filtering', () => {
     const rules = [
       { id: 'no-pages', title: 't', files: ['src/pages/**'], forbidFile: true },
-      { id: 'note', title: '사람 확인' },
+      { id: 'note', title: 'manual' },
       { id: 'css', title: 't', files: ['**/*.css'], forbid: '1280px' },
     ]
     const files = ['src/pages/a.tsx', 'src/a.css', 'src/b.ts']
@@ -134,12 +134,43 @@ describe('runRules', () => {
   })
 })
 
+describe('baseline', () => {
+  const rules = [
+    { id: 'hook', title: 't', files: ['**/*.tsx'], forbid: 'const use[A-Z]\\w*' },
+    { id: 'long', title: 't', files: ['**/*.tsx'], maxLines: 1 },
+  ]
+  const run = (texts) => runRules(rules, Object.keys(texts), (f) => texts[f])
+
+  it('hides recorded violations even after their lines move, and reports only new ones', () => {
+    const base = makeBaseline(run({ 'a.tsx': 'const useA = 1\nconst useA = 1\n' }))
+    assert.deepEqual(base.violations.hook, { 'a.tsx': ['const useA = 1', 'const useA = 1'] })
+    assert.deepEqual(base.violations.long, { 'a.tsx': [''] })
+
+    // Same two lines pushed down, one new hook, file grew longer: only the new hook is reported
+    const now = applyBaseline(run({ 'a.tsx': 'x\nconst useA = 1\nconst useA = 1\nconst useB = 1\n' }), base)
+    assert.deepEqual(
+      now.results.flatMap((r) => r.violations.map((v) => `${r.rule.id}:${v.line}`)),
+      ['hook:4'],
+    )
+    assert.equal(now.hidden, 3)
+    assert.equal(now.fixed, 0)
+  })
+
+  it('a third copy of a recorded line is new; fixed counts entries no longer found', () => {
+    const base = makeBaseline(run({ 'a.tsx': 'const useA = 1\n', 'b.tsx': 'const useB = 1\n' }))
+    const now = applyBaseline(run({ 'a.tsx': 'const useA = 1\nconst useA = 1\n', 'b.tsx': '' }), base)
+    assert.equal(now.results[0].violations.length, 1)
+    assert.equal(now.hidden, 1)
+    assert.equal(now.fixed, 1)
+  })
+})
+
 describe('missingDocs', () => {
-  it('공백 · 백틱 차이는 무시하고 문장이 사라지면 알린다', () => {
-    const docs = '- `\'use client\'` ·  `\'use server\'` 지시어를\n쓰지 않는다'
+  it('ignores whitespace and backtick differences, reports a vanished sentence', () => {
+    const docs = '- Do not use the `\'use client\'` or  `\'use server\'`\ndirectives'
     const rules = [
-      { id: 'a', doc: "'use client' · 'use server' 지시어를 쓰지 않는다" },
-      { id: 'b', doc: '없어진 문장' },
+      { id: 'a', doc: "Do not use the 'use client' or 'use server' directives" },
+      { id: 'b', doc: 'a sentence that is gone' },
       { id: 'c' },
     ]
     assert.deepEqual(missingDocs(rules, docs), ['b'])
@@ -147,7 +178,7 @@ describe('missingDocs', () => {
 })
 
 describe('validateConfig', () => {
-  it('잘못된 규칙을 모두 알린다', () => {
+  it('reports every invalid rule', () => {
     const errs = validateConfig({
       rules: [
         { id: 'a', title: 't', files: ['*'], forbid: '(' },
@@ -160,7 +191,7 @@ describe('validateConfig', () => {
     })
     assert.equal(errs.length, 6)
   })
-  it('값의 형식(glob 문자열 · ! 금지 · maxLines 정수)', () => {
+  it('value formats (glob strings, no !, integer maxLines)', () => {
     const errs = validateConfig({
       rules: [
         { id: 'a', title: 't', files: [3], forbid: 'x' },
@@ -171,12 +202,12 @@ describe('validateConfig', () => {
     })
     assert.equal(errs.length, 4)
   })
-  it('정상 규칙은 통과', () => {
+  it('a valid rule passes', () => {
     assert.deepEqual(validateConfig({ rules: [{ id: 'a', title: 't', files: ['*'], forbid: 'x' }] }), [])
   })
 })
 
-describe('명령줄', () => {
+describe('CLI', () => {
   const run = (cwd, args = [], script = SCRIPT) => {
     try {
       return { code: 0, out: execFileSync(process.execPath, [script, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) }
@@ -193,51 +224,52 @@ describe('명령줄', () => {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
     fs.mkdirSync(path.join(dir, '.claude'))
     fs.mkdirSync(path.join(dir, 'src'))
-    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '부품 파일에는 훅을 정의하지 않는다.\n')
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'Do not define hooks in component files.\n')
     return dir
   }
 
-  it('위반이 있으면 1, 고치면 0, --changed 는 바뀐 파일만', () => {
+  it('1 with violations, 0 once fixed, --changed checks changed files only', () => {
     const dir = repo()
-    const rule = { id: 'no-hook', title: '부품 파일에 훅 금지', doc: '부품 파일에는 훅을 정의하지 않는다', files: ['src/**/*.tsx'], forbid: 'const use[A-Z]' }
-    fs.writeFileSync(path.join(dir, '.claude/rules.json'), JSON.stringify({ docs: ['CLAUDE.md'], rules: [rule, { id: 'm', title: '사람 확인' }] }))
+    const rule = { id: 'no-hook', title: 'no hooks in component files', doc: 'Do not define hooks in component files', files: ['src/**/*.tsx'], forbid: 'const use[A-Z]' }
+    fs.writeFileSync(path.join(dir, '.claude/rules.json'), JSON.stringify({ docs: ['CLAUDE.md'], rules: [rule, { id: 'm', title: 'manual' }] }))
     fs.writeFileSync(path.join(dir, 'src/A.tsx'), 'const useX = 1\n')
     let r = run(dir)
     assert.equal(r.code, 1)
     assert.match(r.out, /src\/A\.tsx:1/)
-    assert.match(r.out, /자동 검사 1 \+ 사람 확인 1/)
+    assert.match(r.out, /1 automated \+ 1 manual/)
 
     execFileSync('git', ['add', '-A'], { cwd: dir })
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x'], { cwd: dir })
     r = run(dir, ['--changed'])
     assert.equal(r.code, 0, r.out)
-    assert.match(r.out, /바뀐 파일 0개/)
+    assert.match(r.out, /changed since main: 0 files/)
 
     fs.writeFileSync(path.join(dir, 'src/A.tsx'), 'const X = 1\n')
     r = run(dir)
     assert.equal(r.code, 0, r.out)
   })
 
-  it('근거 문장이 사라지면 경고만 하고 0', () => {
+  it('a vanished doc sentence only warns and exits 0', () => {
     const dir = repo()
-    fs.writeFileSync(path.join(dir, '.claude/rules.json'), JSON.stringify({ rules: [{ id: 'gone', title: 't', doc: '지워진 문장' }] }))
+    fs.writeFileSync(path.join(dir, '.claude/rules.json'), JSON.stringify({ rules: [{ id: 'gone', title: 't', doc: 'a deleted sentence' }] }))
     const r = run(dir)
     assert.equal(r.code, 0)
-    assert.match(r.out, /근거 문장을 찾지 못한 규칙 1개.*gone/)
+    assert.match(r.out, /1 rules whose doc sentence.*gone/)
   })
 
   const hookRule = { id: 'no-hook', title: 't', files: ['src/**'], forbid: 'const use[A-Z]' }
   const writeRules = (dir, rules) => fs.writeFileSync(path.join(dir, '.claude/rules.json'), JSON.stringify({ docs: [], rules }))
 
-  it('한글 · 띄어쓰기 파일 이름도 검사한다(전체 · --changed)', () => {
+  it('checks non-ASCII file names with spaces (full and --changed)', () => {
     const dir = repo()
     writeRules(dir, [hookRule])
+    // Korean on purpose: git quotes non-ASCII names unless core.quotepath=off
     fs.writeFileSync(path.join(dir, 'src/한글 이름.ts'), 'const useX = 1\n')
     assert.match(run(dir).out, /src\/한글 이름\.ts:1/)
     assert.match(run(dir, ['--changed']).out, /src\/한글 이름\.ts:1/)
   })
 
-  it('작업 폴더에서 지운 파일은 검사하지 않는다', () => {
+  it('skips files deleted from the working tree', () => {
     const dir = repo()
     writeRules(dir, [{ id: 'no-pages', title: 't', files: ['src/pages/**'], forbidFile: true }])
     fs.mkdirSync(path.join(dir, 'src/pages'))
@@ -249,7 +281,7 @@ describe('명령줄', () => {
     assert.equal(run(dir).code, 0)
   })
 
-  it('upstream 이 없으면 main 과 갈라진 뒤 커밋까지 본다, 없는 기준은 2', () => {
+  it('without upstream, includes commits since branching from main; an unknown base exits 2', () => {
     const dir = repo()
     writeRules(dir, [hookRule])
     sh(dir, 'add', '-A')
@@ -264,17 +296,17 @@ describe('명령줄', () => {
     assert.equal(run(dir, ['--changed', 'main']).code, 1)
     const bad = run(dir, ['--changed=nope'])
     assert.equal(bad.code, 2)
-    assert.match(bad.out, /기준을 찾을 수 없습니다/)
+    assert.match(bad.out, /base not found/)
   })
 
-  it('모르는 인자 · 값 없는 --rule 은 2', () => {
+  it('unknown arguments and --rule without a value exit 2', () => {
     const dir = repo()
     writeRules(dir, [hookRule])
     assert.equal(run(dir, ['--chaged']).code, 2)
     assert.equal(run(dir, ['--rule']).code, 2)
   })
 
-  it('링크로 실행해도 검사한다', () => {
+  it('runs when invoked through a link', () => {
     const dir = repo()
     writeRules(dir, [hookRule])
     fs.writeFileSync(path.join(dir, 'src/A.ts'), 'const useA = 1\n')
@@ -284,9 +316,65 @@ describe('명령줄', () => {
     assert.equal(r.code, 1, r.out)
   })
 
-  it('규칙 파일 문제는 2', () => {
+  it('reads a rules file and source file with a BOM and still matches ^ on the first line', () => {
     const dir = repo()
-    assert.equal(run(dir).code, 2)
+    const BOM = String.fromCharCode(0xfeff)
+    fs.writeFileSync(path.join(dir, '.claude/rules.json'), BOM + JSON.stringify({ rules: [hookRule] }))
+    fs.writeFileSync(path.join(dir, 'src/A.ts'), BOM + 'const useA = 1\n')
+    const r = run(dir)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /src\/A\.ts:1/)
+  })
+
+  it('reports files skipped for being over 2MB', () => {
+    const dir = repo()
+    writeRules(dir, [hookRule])
+    fs.writeFileSync(path.join(dir, 'src/Big.ts'), 'const useA = 1\n' + 'x'.repeat(2 * 1024 * 1024))
+    const r = run(dir)
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /Skipped 1 files over 2MB: src\/Big\.ts/)
+  })
+
+  it('a linked folder does not list the same file twice; reports the automated target count', () => {
+    const dir = repo()
+    writeRules(dir, [hookRule])
+    fs.mkdirSync(path.join(dir, 'src/real'))
+    fs.writeFileSync(path.join(dir, 'src/real/A.ts'), 'const useA = 1\n')
+    fs.writeFileSync(path.join(dir, 'README.txt'), 'x\n')
+    fs.symlinkSync(path.join(dir, 'src/real'), path.join(dir, 'src/link'), 'junction')
+    const r = run(dir)
+    assert.equal(r.code, 1, r.out)
+    assert.equal(r.out.match(/A\.ts:1/g).length, 1, r.out)
+    assert.match(r.out, /1 covered by automated rules/)
+  })
+
+  it('--baseline records today, later runs report only new violations', () => {
+    const dir = repo()
+    writeRules(dir, [hookRule])
+    fs.writeFileSync(path.join(dir, 'src/A.ts'), 'const useA = 1\n')
+    let r = run(dir, ['--baseline'])
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /1 violations in 1 rules recorded/)
+    assert.equal(run(dir, ['--baseline', '--changed']).code, 2)
+
+    r = run(dir)
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /1 known violations hidden/)
+
+    fs.writeFileSync(path.join(dir, 'src/B.ts'), 'const useB = 1\n')
+    fs.writeFileSync(path.join(dir, 'src/A.ts'), 'const A = 1\n')
+    r = run(dir)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /src\/B\.ts:1/)
+    assert.doesNotMatch(r.out, /rules-baseline\.json:\d/)
+    assert.match(r.out, /1 fixed since/)
+  })
+
+  it('rules file problems exit 2', () => {
+    const dir = repo()
+    const missing = run(dir)
+    assert.equal(missing.code, 2)
+    assert.match(missing.out, /regulate init/)
     fs.writeFileSync(path.join(dir, '.claude/rules.json'), '{"rules":[{"id":"x"}]}')
     const r = run(dir)
     assert.equal(r.code, 2)

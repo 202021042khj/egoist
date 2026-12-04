@@ -1,7 +1,19 @@
 {
   "name": "egoist",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "description": "Writes the commit message, issue, work log note and one-line summary of the day in one go, and turns CLAUDE.md rules into automated checks.",
+  "author": {
+    "name": "Hojin Kang"
+  },
   "license": "MIT",
-  "description": "작업 마무리(커밋 메시지 · 이슈 · 작업 기록 · 오늘 한 일)를 한 번에 쓰고, CLAUDE.md 규칙을 자동 검사로 돌린다.",
-  "keywords": ["commit", "issue", "worklog", "obsidian", "conventions", "lint"]
+  "keywords": [
+    "commit",
+    "issue",
+    "worklog",
+    "obsidian",
+    "notion",
+    "conventions",
+    "lint"
+  ],
+  "types": "./types/index.d.ts"
 }
