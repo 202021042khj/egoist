@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test tests/
+      - run: node --test tests/rules-check.test.mjs
 
   plugin:
     # Validates the manifest and hooks module, then runs the hooks module's tests (hooks/*.test.tsx).

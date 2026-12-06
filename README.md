@@ -217,7 +217,7 @@ The first line reports how many files are covered by automated rules. 0 means no
 ## Development
 
 ```bash
-node --test tests/
+node --test tests/rules-check.test.mjs
 claude plugin validate .
 claude plugin test .
 ```
