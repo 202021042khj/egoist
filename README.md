@@ -1,68 +1,134 @@
-# egoist
+<div align="center">
 
-A Claude Code plugin for two chores you repeat whenever you wrap up work.
+<img src="assets/readme/logo.png" alt="egoist" width="560">
 
-| Command | What it does |
-|---|---|
-| `/egoist:report [all\|commit\|issue\|note\|today]` | Writes the commit message, issue title and body, work log note and one-line summary of the day **from the same facts** about the work since the last commit |
-| `/egoist:regulate [check\|sync\|init\|hook]` | Turns the rules written in `CLAUDE.md` into checks in `.claude/rules.json` and verifies the code follows them in seconds |
+### The wrap-up chores, done before you ask.
 
-| `/egoist` | Turns egoist on or off; while on, a thin dock (report button, regulate and auto-check switches) shows above the prompt |
+A Claude Code plugin that writes your commit message, issue, work log and day summary from one set of facts,<br>
+and turns the rules in your `CLAUDE.md` into checks that run in seconds.
 
-It never commits, pushes or opens issues. It only writes text and commands.
+[![test](https://github.com/202021042khj/egoist/actions/workflows/test.yml/badge.svg)](https://github.com/202021042khj/egoist/actions/workflows/test.yml)
+[![version](https://img.shields.io/badge/version-0.3.0-7a5cff?labelColor=07060b)](.claude-plugin/plugin.json)
+[![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-c6ff00?labelColor=07060b)](https://code.claude.com/docs/en/plugins)
+[![license](https://img.shields.io/badge/license-MIT-ecebe6?labelColor=07060b)](LICENSE)
 
-Everything it writes for you (commit messages, issues, notes, summaries) comes out in your language: the language set in your settings, otherwise the language you use in the conversation.
+</div>
+
+---
 
 ## Install
 
-```powershell
-claude plugin marketplace add <repository URL or folder path>
+In Claude Code:
+
+```text
+/plugin marketplace add 202021042khj/egoist
+/plugin install egoist@egoist
+```
+
+Or from a terminal:
+
+```bash
+claude plugin marketplace add 202021042khj/egoist
 claude plugin install egoist@egoist
 ```
 
-- GitHub: `claude plugin marketplace add <owner>/egoist`
+> [!IMPORTANT]
+> Only install egoist from **`202021042khj/egoist`** on GitHub. The GitHub account named `egoist` is unrelated to this plugin.
+
+Update with `claude plugin marketplace update egoist`, then `claude plugin update egoist@egoist`.
+
+<details>
+<summary>Other sources (self-hosted GitLab, a local folder)</summary>
+
 - Self-hosted GitLab: `claude plugin marketplace add https://<host>/<group>/egoist.git` (include `https://`; private repositories use your own git credentials)
-- Local folder: `claude plugin marketplace add C:\path\to\egoist`
-- Update: `claude plugin marketplace update egoist`, then `claude plugin update egoist@egoist`
+- Local folder: `claude plugin marketplace add /path/to/egoist`
 
-## The egoist dock
+</details>
 
-While egoist is on, a thin dock sits just above the prompt: the Helios mark and the egoist wordmark, the **▶ Report** button, then the switches, which show a filled ◆ and a bold name when on, a hollow ◇ and a dim name when off. Press × (or run `/egoist`) to turn egoist off, which also takes the dock away; run `/egoist` again to turn it back on. In a narrow window the dock drops the mark and divider and shortens the names (Rep · Reg · Auto), and wraps onto a second row when still too narrow. The switches are saved across sessions, and the status line shows `egoist: regulate on`.
+## What it does
 
-Report is always on while egoist is on. **▶ Report** runs it with `all`: the commit message, issue, work log note and today's summary in one go. And when Claude runs `git commit`, egoist sends it to `/egoist:report commit` first, so the message always follows your report settings; it then commits with `git commit -F <message file>`.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-| Switch | Off means |
+### `/egoist:report`
+
+**One set of facts, four write-ups.** Reads the diff, the branch and what you decided in the conversation, then writes:
+
+- the **commit message**, saved to a file for `git commit -F`
+- the **issue** title and body (and merge request line)
+- the **work log note**, in Obsidian, Notion or Markdown
+- a **one-line summary of the day**
+
+`all` · `commit` · `issue` · `note` · `today`
+
+</td>
+<td width="50%" valign="top">
+
+### `/egoist:regulate`
+
+**Your `CLAUDE.md`, enforced.** Turns the rules written in prose into checks in `.claude/rules.json`, and verifies the code follows them in seconds.
+
+- rules with a pattern are checked by a dependency-free script
+- the rest are checked by Claude
+- a baseline lets an old repository adopt rules without fixing everything first
+
+`check` · `sync` · `init` · `hook`
+
+</td>
+</tr>
+</table>
+
+It never commits, pushes or opens issues on its own. It writes text and commands, in **your** language: the one in your settings, otherwise the one you use in the conversation.
+
+## The dock
+
+<div align="center">
+<img src="assets/readme/dock.png" alt="The egoist dock: the Helios mark, the egoist wordmark, the Report button, the Regulate and Auto-check switches, and a close button" width="469">
+</div>
+
+While egoist is on, a thin dock sits above the prompt in the Claude desktop app, VS Code and mobile (the terminal draws it in type).
+
+| | |
 |---|---|
-| egoist (× or `/egoist`) | The whole plugin is off: both commands say so, and the dock goes away; the other switches are kept for when you turn it back on |
-| regulate | `/egoist:regulate` does nothing and says it is off; report skips its rules check |
-| auto-check | Claude cannot start regulate on its own; you can still type `/egoist:regulate` |
+| **▶ Report** | Runs report with `all`: commit message, issue, work log note and today's summary in one press |
+| **◆ Regulate** | Turns `/egoist:regulate` on or off; off, report also skips its rules check |
+| **◆ Auto-check** | Lets Claude start regulate on its own when it wraps up work; off, only you can run it |
+| **×** | Turns egoist off and takes the dock away; `/egoist` brings it back |
 
-The switches need a Claude Code version that loads plugin hooks modules (`hooks/register.tsx`). On older versions the two commands still work, without the switches.
+On is a filled ◆ and a bold name, off a hollow ◇ and a dim name. In a narrow window the dock drops the mark and shortens the names (Rep · Reg · Auto), and wraps when still too narrow. The switches are saved across sessions.
+
+Report is always on while egoist is on. When Claude runs `git commit`, egoist sends it to `/egoist:report commit` first, so every commit message follows your report settings.
+
+> [!NOTE]
+> The dock needs a Claude Code version that loads plugin hooks modules (`hooks/register.tsx`). On older versions the two commands still work, without the dock.
 
 ## What egoist does on its own
 
-egoist's hooks module (`hooks/register.tsx`) acts in these places, and only while egoist is on. Turning egoist off (× or `/egoist`) stops all of them.
+egoist's hooks module acts only in these places, and only while egoist is on. Turning egoist off (× or `/egoist`) stops all of them.
 
 | When | What egoist does | Why |
 |---|---|---|
 | Claude is about to run `git commit` | Stops that one command and asks Claude to write the message with `/egoist:report commit` first, then commit with `git commit -F <message file>`. Commits that already use that file, and `git commit --amend --no-edit`, go through untouched | So every commit message follows your report settings |
-| You press **▶ Report** | Sends one prompt in your place asking Claude to run report with `all` | The button is the request; nothing is sent without the press |
+| You press **▶ Report** | Sends one prompt in your place: *Run the egoist:report skill with "all": the commit message, issue, work log note and today's summary.* | The button is the request; nothing is sent without the press |
 | Claude starts `/egoist:regulate` by itself | Lets it through only while regulate and auto-check are on | Auto-check is your choice |
 | `/egoist:report` or `/egoist:regulate` runs | Refuses with a one-line note while that part is turned off | Switches mean what they say |
-| A session starts | Registers `/egoist` and reads the saved switches | |
+| A session starts | Registers `/egoist`, reads the saved switches, and reads the dock's images from `assets/` | |
 
 It never approves tool calls, never changes Claude Code's permission settings, and never runs on its own timer. It makes no network requests; see [PRIVACY.md](PRIVACY.md).
 
-## report settings
+## Settings for report
 
-It works without settings. To match your formats, copy `templates/report.example.md` and edit it. Settings are plain prose in any language.
+It works without settings. To match your formats, copy [`templates/report.example.md`](templates/report.example.md) and edit it. Settings are plain prose in any language.
 
-- `~/.claude/report.md`: personal settings (language, tone, where notes go)
-- `<repository>/.claude/report.md`: team settings (branch naming, issue template, commit format). Commit it so the team shares it.
+| File | For |
+|---|---|
+| `~/.claude/report.md` | You: language, tone, where notes go |
+| `<repository>/.claude/report.md` | The team: branch naming, issue template, commit format. Commit it so the team shares it |
 
-For the same section (Commit and so on), the repository settings override the personal ones. The commit message is saved to `egoist/<repository>-COMMIT_MSG.txt` in the OS temp folder, and the `git commit -F` command is shown.
+For the same section (Commit and so on), the repository settings override the personal ones.
 
-Where the work log note goes depends on the connectors you have.
+Where the work log note goes depends on the connectors you have:
 
 | Connected | Behavior |
 |---|---|
@@ -74,7 +140,7 @@ Set `target: obsidian` (or `notion`, `markdown`) in the notes section of your se
 
 ## regulate: the rules file
 
-`<repository>/.claude/rules.json`. The first time, `/egoist:regulate init` builds it by reading `CLAUDE.md`. A repository with no `CLAUDE.md` (or no rules in it) gets rule candidates drawn from habits its code already mostly follows; the ones you pick go into `CLAUDE.md` first, then become checks. The format is described under 'Writing rules' in `skills/regulate/SKILL.md`.
+`<repository>/.claude/rules.json`. The first time, `/egoist:regulate init` builds it by reading `CLAUDE.md`. A repository with no rules in `CLAUDE.md` gets rule candidates drawn from habits its code already mostly follows; the ones you pick go into `CLAUDE.md` first, then become checks. The format is described under 'Writing rules' in [`skills/regulate/SKILL.md`](skills/regulate/SKILL.md).
 
 ```json
 {
@@ -96,7 +162,8 @@ Set `target: obsidian` (or `notion`, `markdown`) in the notes section of your se
 - `doc` is the source sentence in the docs. If it disappears from the docs the checker warns, catching docs and checks that drifted apart. Rules can be written in any language; `doc` must match the docs verbatim.
 - One-line exception: `rules-ignore <id>` at the end of the line, or `rules-ignore-next-line <id>` on the line above. Whole file: `rules-ignore-file <id>`.
 
-### Starting from the common bundle
+<details>
+<summary><b>Starting from the common bundle</b> (32 React + TypeScript rules)</summary>
 
 New projects can start from `templates/rules.common.json` (32 common React + TypeScript rules = 19 automated + 13 manual, independent of styling approach and of Vite or Next).
 
@@ -106,21 +173,27 @@ New projects can start from `templates/rules.common.json` (32 common React + Typ
 
 `/egoist:regulate init` walks you through this. In repositories with different habits (shadcn-style kebab-case file names, `export default function`), `component-file-pascal`, `no-function-declaration` and `export-default-after-const` fire a lot. Decide whether to accept them, lower them to `level: "warn"`, or remove them. The bundle is offered only to React + TypeScript repositories.
 
-### Adopting rules in a repository that grew without them
+</details>
+
+<details>
+<summary><b>Adopting rules in a repository that grew without them</b></summary>
 
 A first check there can report hundreds of violations. Record them as a baseline instead of fixing them all first:
 
-```powershell
+```bash
 node skills/regulate/scripts/rules-check.mjs --baseline
 ```
 
 This writes every current violation to `.claude/rules-baseline.json`; later runs hide those and report only new ones. A recorded line is matched by rule, file and line text, not line number, so edits elsewhere in the file do not bring it back. Commit the baseline with the rules file, and run `--baseline` again after fixing old violations to drop them.
 
-### Using the checker on its own
+</details>
+
+<details>
+<summary><b>Using the checker on its own</b> (pre-push, CI)</summary>
 
 The checker is a single dependency-free file (`skills/regulate/scripts/rules-check.mjs`, Node 18+). Copy it into a repository to run it on pre-push or in CI.
 
-```powershell
+```bash
 node scripts/rules-check.mjs --changed
 ```
 
@@ -139,10 +212,21 @@ Exit codes: 0 pass (even with warnings) · 1 error-level violations · 2 rules f
 
 The first line reports how many files are covered by automated rules. 0 means nothing matched, so nothing was checked. A BOM at the start of the rules file or a source file is ignored, files over 2MB are skipped and listed, and a file reached twice through a linked (symlink or junction) folder is checked once.
 
+</details>
+
 ## Development
 
-```powershell
-node --test tests/rules-check.test.mjs
-claude plugin test .
+```bash
+node --test tests/
 claude plugin validate .
+claude plugin test .
 ```
+
+Every push to `main` or `dev` and every pull request runs the same checks in [GitHub Actions](.github/workflows/test.yml): the rules checker on Linux, macOS and Windows, then plugin validation and the hooks module tests.
+
+---
+
+<div align="center">
+<img src="assets/readme/helios.png" alt="" width="64"><br>
+<sub>MIT · <a href="PRIVACY.md">Privacy</a> · <a href="https://github.com/202021042khj/egoist/issues">Issues</a></sub>
+</div>
