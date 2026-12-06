@@ -9,8 +9,17 @@ const switches = atom({ plugin: 'egoist', key: 'switches' } as const, ALL_ON, {
   shape: 'switches-2',
 })
 
+// `git commit` in a Bash command; the report's own message file lets it through.
+// Only a command position counts (start, or after && || ; | or a newline), and never text inside a heredoc.
+const COMMIT = /(^|&&|\|\||[;|\n])\s*git\s+(-C\s+\S+\s+)?commit\b/
+const isCommit = (cmd: string) => !cmd.includes('<<') && COMMIT.test(cmd)
+const usesReportMessage = (cmd: string) => /COMMIT_MSG\.txt/.test(cmd)
+// The band's report button runs every report output at once: commit message, issue, work log note and today's summary.
+// A plugin may not submit a slash command as a prompt, so the button asks for the skill in words.
+const REPORT_PROMPT = 'Run the egoist:report skill with "all": the commit message, issue, work log note and today\'s summary.'
+
+// Report is always on: it is an action in the band, not a switch. Only regulate and its auto-check switch.
 const ROWS = [
-  { key: 'report', label: 'report', full: 'Report', short: 'Rep' },
   { key: 'regulate', label: 'regulate', full: 'Regulate', short: 'Reg' },
   { key: 'regulateAuto', label: 'auto-check', full: 'Auto-check', short: 'Auto' },
 ] as const
@@ -20,13 +29,15 @@ const ROWS = [
 const FULL_COLS = 56
 const WRAP_COLS = 32
 
-// brand-accent (primary/500): the on-dot reads on light and dark themes. Lime only marks "on", never fills a control.
-const ACCENT = '#b8d424'
+// The landing's v7 palette. Where the surface draws the band as a void capsule with a UV edge,
+// acid marks "on" and bone carries the names. The terminal keeps its own ground, so it gets UV,
+// which reads on light and dark themes alike.
+const V7 = { void: '#07060b', uv: '#7a5cff', acid: '#c6ff00', bone: '#ecebe6' } as const
 
 const onOff = (v: boolean) => (v ? 'on' : 'off')
 const statusText = (s: Switches) =>
   s.egoist
-    ? `egoist: report ${onOff(s.report)} · regulate ${onOff(s.regulate)}${s.regulate && !s.regulateAuto ? ' (manual)' : ''}`
+    ? `egoist: regulate ${onOff(s.regulate)}${s.regulate && !s.regulateAuto ? ' (manual)' : ''}`
     : 'egoist: off'
 
 // The store is shared across sessions and may hold anything: keep only booleans.
@@ -36,8 +47,8 @@ const fromStore = (raw: unknown): Switches => {
   return { egoist: pick('egoist'), report: pick('report'), regulate: pick('regulate'), regulateAuto: pick('regulateAuto') }
 }
 
-// With egoist off, both commands are off; their own switches stay as they were for turning it back on.
-const live = (s: Switches): Switches => (s.egoist ? s : { ...s, report: false, regulate: false })
+// Report follows egoist alone; with egoist off, both commands are off and regulate's switches stay for turning it back on.
+const live = (s: Switches): Switches => (s.egoist ? { ...s, report: true } : { ...s, report: false, regulate: false })
 
 // '/egoist:report' arrives as 'egoist:report'; accept the bare name too.
 const which = (skill: string): 'report' | 'regulate' | undefined => {
@@ -69,7 +80,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'egoist',
-      description: 'Turn egoist on or off; while on, its switches (report, regulate, auto-check) show above the prompt',
+      description: 'Turn egoist on or off; while on, its band (report, regulate, auto-check) shows above the prompt',
     })
     const saved = fromStore(await $.store.get('switches'))
     await update($, switches, () => saved)
@@ -92,41 +103,78 @@ export const register: Register = on => {
     const cols = e.props.bodyColumns
     const full = cols >= FULL_COLS
 
-    // A pill switch: filled accent dot + bold name when on, hollow dot + dim name when off,
+    const rich = e.surface !== 'terminal' && 'Svg' in els
+    const onColor = rich ? V7.acid : V7.uv
+    const ink = rich ? V7.bone : undefined
+
+    // A switch: filled ◆ in the accent + bold name when on, hollow ◇ + dim name when off,
     // so the state never rests on color alone. The label keeps the full name for screen readers and tests.
     const toggle = (key: keyof Switches, name: string, shown: string) => {
       const isOn = s[key]
       return (
         <Button key={key} label={`${name} ${onOff(isOn)}`} plain dimColor={!isOn} onPress={() => flip($, key)}>
-          <Text color={isOn ? ACCENT : undefined} dimColor={!isOn}>{isOn ? '●' : '○'}</Text>
-          <Text bold={isOn}>{' ' + shown}</Text>
+          <Text color={isOn ? onColor : ink} dimColor={!isOn}>{isOn ? '◆' : '◇'}</Text>
+          <Text bold={isOn} color={ink} dimColor={!isOn}>{' ' + shown}</Text>
         </Button>
       )
     }
 
-    // The logo: the cat mark (where the surface draws SVG) and the wordmark, bold italic "egoist" with the lime cursor.
+    // As drawn in Figma "Dock / Band": the Helios bust (wide bands only) and the landing wordmark where the surface draws SVG,
+    // or the wordmark in type with a UV cursor in the terminal.
     // × turns egoist off, which also takes the band away; /egoist turns it back on.
-    return (
-      <Box gap={1} alignItems="center" flexWrap={cols < WRAP_COLS ? 'wrap' : 'nowrap'}>
-        {e.surface !== 'terminal' && 'Svg' in els ? (
-          <Box key="logo" gap={1} alignItems="center">
-            {full && <els.Svg source={MARK_SVG} alt="" width={20} height={16} />}
-            <els.Svg source={WORDMARK_SVG} alt="egoist" width={47} height={14} />
-          </Box>
-        ) : (
-          // The terminal draws no images: the wordmark in type, bold italic with the lime cursor.
-          <Box key="logo">
-            <Text bold italic>egoist</Text>
-            <Text bold color={ACCENT}>_</Text>
-          </Box>
-        )}
-        {full && <Text dimColor>│</Text>}
-        {ROWS.map(row => toggle(row.key, row.label, full ? row.full : row.short))}
-        <Button key="egoist" label="Turn egoist off" role="dismiss" plain dimColor onPress={() => flip($, 'egoist')}>
-          ×
-        </Button>
+    // The report button: one press writes the commit message, issue, work log note and today's summary.
+    const report = (
+      <Button key="report" label="Run report" plain onPress={() => void $.prompt.submit({ text: REPORT_PROMPT })}>
+        <Text color={onColor} bold>▶</Text>
+        <Text bold color={ink}>{' ' + (full ? 'Report' : 'Rep')}</Text>
+      </Button>
+    )
+    const row = [
+      rich ? (
+        <Box key="logo" gap={1} alignItems="center">
+          {full && <els.Svg source={MARK_SVG} alt="" width={20} height={20} />}
+          <els.Svg source={WORDMARK_SVG} alt="egoist" width={56} height={24} />
+        </Box>
+      ) : (
+        <Box key="logo">
+          <Text bold italic>egoist</Text>
+          <Text bold color={V7.uv}>_</Text>
+        </Box>
+      ),
+      full && <Text key="div" color={V7.uv}>│</Text>,
+      report,
+      ...ROWS.map(r => toggle(r.key, r.label, full ? r.full : r.short)),
+      <Button key="egoist" label="Turn egoist off" role="dismiss" plain dimColor onPress={() => flip($, 'egoist')}>
+        <Text color={ink}>×</Text>
+      </Button>,
+    ]
+
+    const wrap = cols < WRAP_COLS ? 'wrap' : 'nowrap'
+    return rich ? (
+      // The landing's void capsule: square corners, a hairline UV edge.
+      <Box gap={1} alignItems="center" flexWrap={wrap} backgroundColor={V7.void} borderStyle="single" borderColor={V7.uv} paddingX={1}>
+        {row}
+      </Box>
+    ) : (
+      <Box gap={1} alignItems="center" flexWrap={wrap}>
+        {row}
       </Box>
     )
+  })
+
+  // While egoist is on, a commit Claude makes uses the report's message: any other `git commit` is sent back once,
+  // with the steps to write it and commit with `git commit -F <message file>`.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const cmd = String((e as { command?: unknown }).command ?? '')
+    if (!isCommit(cmd) || usesReportMessage(cmd) || /--amend\s+--no-edit/.test(cmd)) return next(e)
+    const s = live(await read($, switches))
+    if (!s.report) return next(e)
+    return {
+      deny:
+        'egoist: commit messages come from /egoist:report. Run the egoist:report skill with "commit" ' +
+        '(the Skill tool, skill "egoist:report", args "commit"), stage the files it names, then commit with the ' +
+        '`git commit -F "<path to …-COMMIT_MSG.txt>"` command it prints. Do not write the message yourself.',
+    }
   })
 
   on('skill.prompt', async ($, e, next) => {

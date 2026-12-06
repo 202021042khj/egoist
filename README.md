@@ -7,7 +7,7 @@ A Claude Code plugin for two chores you repeat whenever you wrap up work.
 | `/egoist:report [all\|commit\|issue\|note\|today]` | Writes the commit message, issue title and body, work log note and one-line summary of the day **from the same facts** about the work since the last commit |
 | `/egoist:regulate [check\|sync\|init\|hook]` | Turns the rules written in `CLAUDE.md` into checks in `.claude/rules.json` and verifies the code follows them in seconds |
 
-| `/egoist` | Turns egoist on or off; while on, a thin row of switches (report, regulate, auto-check) shows above the prompt |
+| `/egoist` | Turns egoist on or off; while on, a thin dock (report button, regulate and auto-check switches) shows above the prompt |
 
 It never commits, pushes or opens issues. It only writes text and commands.
 
@@ -25,14 +25,15 @@ claude plugin install egoist@egoist
 - Local folder: `claude plugin marketplace add C:\path\to\egoist`
 - Update: `claude plugin marketplace update egoist`, then `claude plugin update egoist@egoist`
 
-## The egoist switches
+## The egoist dock
 
-While egoist is on, a thin dock sits just above the prompt: the cat mark and `egoist_` wordmark, then the switches, which show a filled lime dot and a bold name when on, a hollow dot and a dim name when off. Press × (or run `/egoist`) to turn egoist off, which also takes the dock away; run `/egoist` again to turn it back on. In a narrow window the dock drops the mark and divider and shortens the names (Rep · Reg · Auto), and wraps onto a second row when still too narrow. The switches are saved across sessions, and the status line shows `egoist: report on · regulate on`.
+While egoist is on, a thin dock sits just above the prompt: the Helios mark and the egoist wordmark, the **▶ Report** button, then the switches, which show a filled ◆ and a bold name when on, a hollow ◇ and a dim name when off. Press × (or run `/egoist`) to turn egoist off, which also takes the dock away; run `/egoist` again to turn it back on. In a narrow window the dock drops the mark and divider and shortens the names (Rep · Reg · Auto), and wraps onto a second row when still too narrow. The switches are saved across sessions, and the status line shows `egoist: regulate on`.
+
+Report is always on while egoist is on. **▶ Report** runs it with `all`: the commit message, issue, work log note and today's summary in one go. And when Claude runs `git commit`, egoist sends it to `/egoist:report commit` first, so the message always follows your report settings; it then commits with `git commit -F <message file>`.
 
 | Switch | Off means |
 |---|---|
 | egoist (× or `/egoist`) | The whole plugin is off: both commands say so, and the dock goes away; the other switches are kept for when you turn it back on |
-| report | `/egoist:report` does nothing and says it is off |
 | regulate | `/egoist:regulate` does nothing and says it is off; report skips its rules check |
 | auto-check | Claude cannot start regulate on its own; you can still type `/egoist:regulate` |
 

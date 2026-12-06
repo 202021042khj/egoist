@@ -1,7 +1,6 @@
 ---
 name: report
-description: Writes the commit message, issue title and body, work log note and one-line summary of the day from the same set of facts about the work since the last commit. Use only when the user types /egoist:report.
-disable-model-invocation: true
+description: Writes the commit message, issue title and body, work log note and one-line summary of the day from the same set of facts about the work since the last commit. Use when the user types /egoist:report, presses ▶ Report in the egoist dock, or before Claude runs git commit (egoist sends the commit here). Do not start it on your own otherwise.
 argument-hint: "[all|commit|issue|note|today] [extra context]"
 ---
 

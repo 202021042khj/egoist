@@ -23,11 +23,11 @@ const RUN = {
 
 const SKILL = { text: 'do the report task', frontmatter: {}, source: 'plugin' } as const
 
-test('while egoist is on, the band shows the logo, three switches and × on every surface', async $ => {
+test('while egoist is on, the band shows the logo, the report button, two switches and × on every surface', async $ => {
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.findAll({ type: 'Button' })).toHaveLength(4)
-    expect((await ui.find({ key: 'report' }))?.props.label).toBe('report on')
+    expect((await ui.find({ key: 'report' }))?.props.label).toBe('Run report')
     // The wordmark is an image where the surface draws SVG, type in the terminal.
     if (surface === 'terminal') expect((await ui.findAll({ type: 'Text' })).map(t => t.text)).toContain('_')
     else expect((await ui.findAll({ type: 'Svg' })).map(n => n.props.alt)).toContain('egoist')
@@ -72,25 +72,35 @@ test('× turns egoist off and takes the band away; /egoist turns it back on', as
   const run = await $.command.run(RUN)
   expect(JSON.stringify(run)).toContain('on.')
   ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await ui.find({ key: 'report' }))?.props.label).toBe('report on')
+  expect((await ui.find({ key: 'report' }))?.props.label).toBe('Run report')
   await ui.unmount()
 })
 
-test('pressing a switch flips it, saves it and the skill is refused', async ($, on) => {
+test('the report button runs every report output; report is never refused while egoist is on', async ($, on) => {
+  let submitted: unknown
+  on('prompt.submit', (_, e) => ((submitted = e.text), { text: e.text }))
+  on('skill.prompt', (_, e) => ({ text: e.text }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'report' })
+  expect(String(submitted)).toContain('egoist:report skill with "all"')
+  await ui.unmount()
+
+  const report = await $.skill.prompt({ skill: 'egoist:report', ...SKILL })
+  expect(report.text).toBe(SKILL.text)
+})
+
+test('pressing the regulate switch flips it, saves it and the skill is refused', async ($, on) => {
   let saved: unknown
   on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }))
   on('skill.prompt', (_, e) => ({ text: e.text }))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'report' })
-  expect((await ui.find({ key: 'report' }))?.props.label).toBe('report off')
-  expect(saved).toEqual({ egoist: true, report: false, regulate: true, regulateAuto: true })
+  await ui.press({ key: 'regulate' })
+  expect((await ui.find({ key: 'regulate' }))?.props.label).toBe('regulate off')
+  expect(saved).toEqual({ egoist: true, report: true, regulate: false, regulateAuto: true })
   await ui.unmount()
 
-  const off = await $.skill.prompt({ skill: 'egoist:report', ...SKILL })
+  const off = await $.skill.prompt({ skill: 'egoist:regulate', ...SKILL })
   expect(off.text).toContain('is off')
-
-  const regulate = await $.skill.prompt({ skill: 'egoist:regulate', ...SKILL })
-  expect(regulate.text).toBe(SKILL.text)
 })
 
 test('egoist off refuses both commands', async ($, on) => {
@@ -139,4 +149,23 @@ test('a stored egoist off keeps the band away at start', async ($, on) => {
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ key: 'report' })).toBeUndefined()
   await ui.unmount()
+})
+
+test('while egoist is on, a git commit with its own message is sent back to /egoist:report', async $ => {
+  const denied = await $.tool.call({ tool: 'Bash', command: 'git add -A && git commit -m "wip"' } as never)
+  expect(JSON.stringify(denied)).toContain('egoist:report')
+})
+
+test('git commit text inside a heredoc is not a commit', async ($, on) => {
+  let ran = false
+  on('tool.call', () => ((ran = true), { result: {} }))
+  await $.tool.call({ tool: 'Bash', command: "python3 - <<'EOF'\nprint('git commit -m x')\nEOF" } as never)
+  expect(ran).toBe(true)
+})
+
+test('a commit with the report message file goes through', async ($, on) => {
+  let ran = false
+  on('tool.call', () => ((ran = true), { result: {} }))
+  await $.tool.call({ tool: 'Bash', command: 'git commit -F "/tmp/egoist/egoist-COMMIT_MSG.txt"' } as never)
+  expect(ran).toBe(true)
 })

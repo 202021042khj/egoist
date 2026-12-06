@@ -295,13 +295,15 @@ const changedBase = (root, want) => {
 
 /** Files to check and a scope label. Files git knows (ignored files out, new files in, deleted files out). Only changed files with --changed */
 const listFiles = (root, isRepo, changed) => {
-  // Keep only the first path when a linked (symlink or junction) folder lists the same file twice. Deleted files drop out here too
+  // Keep only the first path when a linked (symlink or junction) folder lists the same file twice. Deleted files drop out here too,
+  // and so does a link to a folder, which git lists as a single entry on macOS and Linux
   const unique = (list) => {
     const seen = new Set()
     return list.filter((f) => {
       let real
       try {
         real = fs.realpathSync.native(path.join(root, f))
+        if (!fs.statSync(real).isFile()) return false
       } catch {
         return false
       }
