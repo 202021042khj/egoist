@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register, StateDollar } from 'claude-code'
 
 import type { Switches } from '../types'
-import { MARK_SVG, WORDMARK_SVG } from './mark'
+import { loadMarks } from './mark'
 
 const ALL_ON: Switches = { egoist: true, report: true, regulate: true, regulateAuto: true }
 const switches = atom({ plugin: 'egoist', key: 'switches' } as const, ALL_ON, {
@@ -129,11 +129,13 @@ export const register: Register = on => {
         <Text bold color={ink}>{' ' + (full ? 'Report' : 'Rep')}</Text>
       </Button>
     )
+    // The images come from the plugin's assets folder; if they cannot be read the band falls back to type.
+    const marks = rich ? await loadMarks((path, o) => $.fs.read(path, o) as never, $.plugin.root) : undefined
     const row = [
-      rich ? (
+      marks && 'Svg' in els ? (
         <Box key="logo" gap={1} alignItems="center">
-          {full && <els.Svg source={MARK_SVG} alt="" width={20} height={20} />}
-          <els.Svg source={WORDMARK_SVG} alt="egoist" width={56} height={24} />
+          {full && <els.Svg source={marks.mark} alt="" width={20} height={20} />}
+          <els.Svg source={marks.wordmark} alt="egoist" width={56} height={24} />
         </Box>
       ) : (
         <Box key="logo">

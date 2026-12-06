@@ -23,7 +23,8 @@ const RUN = {
 
 const SKILL = { text: 'do the report task', frontmatter: {}, source: 'plugin' } as const
 
-test('while egoist is on, the band shows the logo, the report button, two switches and × on every surface', async $ => {
+test('while egoist is on, the band shows the logo, the report button, two switches and × on every surface', async ($, on) => {
+  on('fs.read', () => ({ value: { base64: 'AA==' } }) as never)
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
     expect(await ui.findAll({ type: 'Button' })).toHaveLength(4)
@@ -35,7 +36,8 @@ test('while egoist is on, the band shows the logo, the report button, two switch
   }
 })
 
-test('a narrow band shortens the names and drops the divider, keeping full labels', async $ => {
+test('a narrow band shortens the names and drops the divider, keeping full labels', async ($, on) => {
+  on('fs.read', () => ({ value: { base64: 'AA==' } }) as never)
   const texts = async (columns: number) => {
     const ui = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, bodyColumns: columns } })
     const all = (await ui.findAll({ type: 'Text' })).map(t => t.text)
@@ -57,7 +59,7 @@ test('a narrow band shortens the names and drops the divider, keeping full label
 
 test('× turns egoist off and takes the band away; /egoist turns it back on', async ($, on) => {
   let saved: unknown
-  on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }))
+  on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }) as never)
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -91,7 +93,7 @@ test('the report button runs every report output; report is never refused while 
 
 test('pressing the regulate switch flips it, saves it and the skill is refused', async ($, on) => {
   let saved: unknown
-  on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }))
+  on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }) as never)
   on('skill.prompt', (_, e) => ({ text: e.text }))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'regulate' })
@@ -104,7 +106,7 @@ test('pressing the regulate switch flips it, saves it and the skill is refused',
 })
 
 test('egoist off refuses both commands', async ($, on) => {
-  on('store.set', () => ({ value: { isSet: true, version: 1 } }))
+  on('store.set', () => ({ value: { isSet: true, version: 1 } }) as never)
   on('tool.call', () => ({ result: {} }))
   await $.command.run(RUN)
 
@@ -116,7 +118,7 @@ test('egoist off refuses both commands', async ($, on) => {
 
 test('regulate auto-check off denies the Skill tool call', async ($, on) => {
   on('tool.call', () => ({ result: {} }))
-  on('store.set', () => ({ value: { isSet: true, version: 1 } }))
+  on('store.set', () => ({ value: { isSet: true, version: 1 } }) as never)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'regulateAuto' })
   await ui.unmount()

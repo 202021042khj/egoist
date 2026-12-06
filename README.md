@@ -39,6 +39,20 @@ Report is always on while egoist is on. **▶ Report** runs it with `all`: the c
 
 The switches need a Claude Code version that loads plugin hooks modules (`hooks/register.tsx`). On older versions the two commands still work, without the switches.
 
+## What egoist does on its own
+
+egoist's hooks module (`hooks/register.tsx`) acts in these places, and only while egoist is on. Turning egoist off (× or `/egoist`) stops all of them.
+
+| When | What egoist does | Why |
+|---|---|---|
+| Claude is about to run `git commit` | Stops that one command and asks Claude to write the message with `/egoist:report commit` first, then commit with `git commit -F <message file>`. Commits that already use that file, and `git commit --amend --no-edit`, go through untouched | So every commit message follows your report settings |
+| You press **▶ Report** | Sends one prompt in your place asking Claude to run report with `all` | The button is the request; nothing is sent without the press |
+| Claude starts `/egoist:regulate` by itself | Lets it through only while regulate and auto-check are on | Auto-check is your choice |
+| `/egoist:report` or `/egoist:regulate` runs | Refuses with a one-line note while that part is turned off | Switches mean what they say |
+| A session starts | Registers `/egoist` and reads the saved switches | |
+
+It never approves tool calls, never changes Claude Code's permission settings, and never runs on its own timer. It makes no network requests; see [PRIVACY.md](PRIVACY.md).
+
 ## report settings
 
 It works without settings. To match your formats, copy `templates/report.example.md` and edit it. Settings are plain prose in any language.
