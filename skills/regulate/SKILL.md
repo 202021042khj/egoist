@@ -1,6 +1,6 @@
 ---
 name: regulate
-description: Checks whether code follows the rules written in CLAUDE.md, using the project rules file (.claude/rules.json), and turns newly written CLAUDE.md rules into checks. Use when the user asks for a rule, convention or structure check, or when finishing work that touched several files in a repository that has .claude/rules.json.
+description: Checks whether code follows the rules written in CLAUDE.md, using the project rules file (.claude/rules.json), and turns newly written CLAUDE.md rules into checks. Use when the user asks for a rule, convention or structure check, or presses ▶ Regulate in the egoist dock. The dock's auto-check already checks the files Claude writes at the end of each turn, so do not start it on your own otherwise.
 argument-hint: "[check|sync|init|hook] [--changed [ref]] [--rule <id>]"
 ---
 
@@ -19,7 +19,6 @@ Talk to the user in the language they use in this conversation. The checker prin
 1. Run from the repository root. The scope comes **only from the arguments** (do not decide it from whether there are working changes):
    - Called without `--changed`, as in `/egoist:regulate` or `/egoist:regulate check`: **full check**, `node "${CLAUDE_SKILL_DIR}/scripts/rules-check.mjs"`
    - Arguments contain `--changed` (optionally followed by a ref): pass it through, `node "${CLAUDE_SKILL_DIR}/scripts/rules-check.mjs" --changed [ref]`
-   - Use `--changed` on your own only when the user did not call this skill and you are checking your own work before finishing.
    - Pass `--rule <id>` through if present.
    Exit codes: 0 pass · 1 violations · 2 rules file or runtime problem. If the first line says 0 files are covered by automated rules, report that nothing was checked, not that everything passed.
    If it says `Rules file not found`, this is not a failure: the repository has no rules yet. Say so in one line and offer `init` (below) instead of reporting an error.

@@ -23,7 +23,7 @@ const RUN = {
 
 const SKILL = { text: 'do the report task', frontmatter: {}, source: 'plugin' } as const
 
-test('while egoist is on, the band shows the logo, the report button, two switches and × on every surface', async ($, on) => {
+test('while egoist is on, the band shows the logo, the report and regulate buttons, the auto-check switch and × on every surface', async ($, on) => {
   on('fs.read', () => ({ value: { base64: 'AA==' } }) as never)
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -91,51 +91,77 @@ test('the report button runs every report output; report is never refused while 
   expect(report.text).toBe(SKILL.text)
 })
 
-test('pressing the regulate switch flips it, saves it and the skill is refused', async ($, on) => {
-  let saved: unknown
-  on('store.set', (_, e) => ((saved = e.value), { value: { isSet: true, version: 1 } }) as never)
-  on('skill.prompt', (_, e) => ({ text: e.text }))
+test('the regulate button runs a full rules check', async ($, on) => {
+  let submitted: unknown
+  on('prompt.submit', (_, e) => ((submitted = e.text), { text: e.text }))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect((await ui.find({ key: 'regulate' }))?.props.label).toBe('Run regulate')
   await ui.press({ key: 'regulate' })
-  expect((await ui.find({ key: 'regulate' }))?.props.label).toBe('regulate off')
-  expect(saved).toEqual({ egoist: true, report: true, regulate: false, regulateAuto: true })
+  expect(String(submitted)).toContain('egoist:regulate skill with "check"')
   await ui.unmount()
-
-  const off = await $.skill.prompt({ skill: 'egoist:regulate', ...SKILL })
-  expect(off.text).toContain('is off')
 })
 
 test('egoist off refuses both commands', async ($, on) => {
   on('store.set', () => ({ value: { isSet: true, version: 1 } }) as never)
-  on('tool.call', () => ({ result: {} }))
   await $.command.run(RUN)
-
-  const report = await $.skill.prompt({ skill: 'egoist:report', ...SKILL })
-  expect(report.text).toContain('egoist plugin is turned off')
-  const ran = await $.tool.call({ tool: 'Skill', skill: 'egoist:regulate' })
-  expect(JSON.stringify(ran)).toContain('regulate is turned off')
+  for (const skill of ['egoist:report', 'egoist:regulate']) {
+    const out = await $.skill.prompt({ skill, ...SKILL })
+    expect(out.text).toContain('egoist plugin is turned off')
+  }
 })
 
-test('regulate auto-check off denies the Skill tool call', async ($, on) => {
+const TURN = { answer: 'done', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as const
+const FOUND = { summary: {}, failures: [{ id: 'no-hook', title: 'No hooks in components', level: 'error', violations: [{ file: 'src/A.tsx', line: 3, text: 'const useA = 1' }] }] }
+
+test('auto-check: a turn that wrote files ends with a check of those files, shown and handed to the next prompt', async ($, on) => {
+  let argv: readonly string[] = []
+  const logs: string[] = []
+  let context: readonly string[] | undefined
+  on('tool.call', () => ({ result: {} }))
+  on('process.run', (_, e) => ((argv = e.argv), { value: { exitCode: 1, stdout: JSON.stringify(FOUND), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }) as never)
+  on('ui.log', (_, e) => (logs.push(e.text), { value: undefined }) as never)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  on('prompt.submit', (_, e) => ((context = e.context), { text: e.text }))
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/A.tsx', old_string: 'a', new_string: 'b' } as never)
+  await $.tool.call({ tool: 'Write', file_path: '/repo/src/B.tsx', content: 'x' } as never)
+  await $.turn.complete(TURN as never)
+  expect(argv.slice(2)).toEqual(['--files', '/repo/src/A.tsx', '/repo/src/B.tsx', '--json'])
+  expect(logs.join(' | ')).toContain('src/A.tsx:3 [no-hook]')
+  await $.prompt.submit({ text: 'next' } as never)
+  expect((context ?? []).join(' | ')).toContain('src/A.tsx:3 [no-hook]')
+
+  // Checked once: the next turn with no writes runs nothing.
+  argv = []
+  await $.turn.complete(TURN as never)
+  expect(argv).toEqual([])
+})
+
+test('auto-check off, or a turn that wrote nothing, runs no check', async ($, on) => {
+  let runs = 0
   on('tool.call', () => ({ result: {} }))
   on('store.set', () => ({ value: { isSet: true, version: 1 } }) as never)
+  on('process.run', () => (runs++, { value: { exitCode: 0, stdout: '{"failures":[]}', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }) as never)
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await $.turn.complete(TURN as never)
+  expect(runs).toBe(0)
+
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'regulateAuto' })
+  expect((await ui.find({ key: 'regulateAuto' }))?.props.label).toBe('auto-check off')
   await ui.unmount()
-
-  const ran = await $.tool.call({ tool: 'Skill', skill: 'egoist:regulate' })
-  expect(JSON.stringify(ran)).toContain('auto-check is turned off')
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/A.tsx', old_string: 'a', new_string: 'b' } as never)
+  await $.turn.complete(TURN as never)
+  expect(runs).toBe(0)
 })
 
 test('a stored value from an earlier session is read at start', async ($, on) => {
-  on('store.get', () => ({ value: { report: true, regulate: false, regulateAuto: 'junk' } }))
+  on('store.get', () => ({ value: { report: true, regulate: 'junk', regulateAuto: false } }))
   on('command.register', () => ({ value: { command: 'egoist' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await ui.find({ key: 'regulate' }))?.props.label).toBe('regulate off')
-  expect((await ui.find({ key: 'regulateAuto' }))?.props.label).toBe('auto-check on')
+  expect((await ui.find({ key: 'regulateAuto' }))?.props.label).toBe('auto-check off')
   await ui.unmount()
 })
 

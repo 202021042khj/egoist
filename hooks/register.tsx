@@ -8,21 +8,25 @@ const ALL_ON: Switches = { egoist: true, report: true, regulate: true, regulateA
 const switches = atom({ plugin: 'egoist', key: 'switches' } as const, ALL_ON, {
   shape: 'switches-2',
 })
+// Files Claude wrote since the last turn-end check, for auto-check.
+const touched = atom({ plugin: 'egoist', key: 'touched' } as const, [] as string[])
+// What the last turn-end check found, handed to Claude with the next prompt.
+const findings = atom({ plugin: 'egoist', key: 'findings' } as const, '')
 
 // `git commit` in a Bash command; the report's own message file lets it through.
 // Only a command position counts (start, or after && || ; | or a newline), and never text inside a heredoc.
 const COMMIT = /(^|&&|\|\||[;|\n])\s*git\s+(-C\s+\S+\s+)?commit\b/
 const isCommit = (cmd: string) => !cmd.includes('<<') && COMMIT.test(cmd)
 const usesReportMessage = (cmd: string) => /COMMIT_MSG\.txt/.test(cmd)
-// The band's report button runs every report output at once: commit message, issue, work log note and today's summary.
-// A plugin may not submit a slash command as a prompt, so the button asks for the skill in words.
+// The band's buttons ask for a skill in words: a plugin may not submit a slash command as a prompt.
+// Report writes every output at once: commit message, issue, work log note and today's summary.
 const REPORT_PROMPT = 'Run the egoist:report skill with "all": the commit message, issue, work log note and today\'s summary.'
+// Regulate runs a full rules check of the repository, the same as typing /egoist:regulate.
+const REGULATE_PROMPT = 'Run the egoist:regulate skill with "check": a full rules check of this repository.'
 
-// Report is always on: it is an action in the band, not a switch. Only regulate and its auto-check switch.
-const ROWS = [
-  { key: 'regulate', label: 'regulate', full: 'Regulate', short: 'Reg' },
-  { key: 'regulateAuto', label: 'auto-check', full: 'Auto-check', short: 'Auto' },
-] as const
+// Report and regulate are actions in the band, always there while egoist is on. The one switch is auto-check:
+// on, every turn that wrote files ends with a rules check of those files.
+const ROWS = [{ key: 'regulateAuto', label: 'auto-check', full: 'Auto-check', short: 'Auto' }] as const
 
 // The band narrows with its column: full below FULL_COLS drops the mark, divider and long names,
 // below WRAP_COLS the switches wrap onto a second row instead of being cut off.
@@ -34,11 +38,20 @@ const WRAP_COLS = 32
 // which reads on light and dark themes alike.
 const V7 = { void: '#07060b', uv: '#7a5cff', acid: '#c6ff00', bone: '#ecebe6' } as const
 
+// How many violations a turn-end check lists before saying how many more there are.
+const SHOWN = 10
+type Failure = { id: string; title: string; violations: { file: string; line: number }[] }
+// The turn-end check's report, one line per violation; empty when the files pass.
+const findingsText = (failures: Failure[]) => {
+  const lines = failures.flatMap(f => f.violations.map(v => `${v.file}:${v.line} [${f.id}] ${f.title}`))
+  if (!lines.length) return ''
+  const more = lines.length > SHOWN ? `\n… and ${lines.length - SHOWN} more` : ''
+  const head = `egoist auto-check: ${lines.length} rule violation${lines.length > 1 ? 's' : ''} in the files written this turn`
+  return `${head}\n${lines.slice(0, SHOWN).join('\n')}${more}`
+}
+
 const onOff = (v: boolean) => (v ? 'on' : 'off')
-const statusText = (s: Switches) =>
-  s.egoist
-    ? `egoist: regulate ${onOff(s.regulate)}${s.regulate && !s.regulateAuto ? ' (manual)' : ''}`
-    : 'egoist: off'
+const statusText = (s: Switches) => (s.egoist ? `egoist: auto-check ${onOff(s.regulateAuto)}` : 'egoist: off')
 
 // The store is shared across sessions and may hold anything: keep only booleans.
 const fromStore = (raw: unknown): Switches => {
@@ -47,8 +60,8 @@ const fromStore = (raw: unknown): Switches => {
   return { egoist: pick('egoist'), report: pick('report'), regulate: pick('regulate'), regulateAuto: pick('regulateAuto') }
 }
 
-// Report follows egoist alone; with egoist off, both commands are off and regulate's switches stay for turning it back on.
-const live = (s: Switches): Switches => (s.egoist ? { ...s, report: true } : { ...s, report: false, regulate: false })
+// Both commands follow egoist alone; with egoist off they are off, and auto-check stays as it was for turning it back on.
+const live = (s: Switches): Switches => ({ ...s, report: s.egoist, regulate: s.egoist })
 
 // '/egoist:report' arrives as 'egoist:report'; accept the bare name too.
 const which = (skill: string): 'report' | 'regulate' | undefined => {
@@ -56,9 +69,9 @@ const which = (skill: string): 'report' | 'regulate' | undefined => {
   return name === 'report' || name === 'regulate' ? name : undefined
 }
 
-const offText = (name: string, all: boolean) =>
-  `The egoist ${all ? 'plugin' : `${name} command`} is turned off in the egoist switches. Do not do the task. ` +
-  `Tell the user, in their language, in one line, that ${all ? 'egoist' : `/egoist:${name}`} is off and that they can turn it on with /egoist.`
+const offText = (name: string) =>
+  `The egoist plugin is turned off, so /egoist:${name} is off. Do not do the task. ` +
+  'Tell the user, in their language, in one line, that egoist is off and that they can turn it on with /egoist.'
 
 // What flip needs from a hook's `$`: state, the store and the status line.
 type FlipDollar = StateDollar & {
@@ -74,6 +87,45 @@ const flip = async ($: FlipDollar, key: keyof Switches) => {
   const label = ROWS.find(r => r.key === key)?.label ?? 'egoist'
   $.ui.toast(key === 'egoist' && !after.egoist ? 'egoist off: run /egoist to turn it back on' : `egoist: ${label} ${onOff(after[key])}`)
   return after
+}
+
+// Remembers a file Claude wrote, for the turn-end check.
+const track = async ($: StateDollar, file: unknown) => {
+  if (typeof file !== 'string' || !file) return
+  await update($, touched, cur => (cur.includes(file) ? cur : [...cur, file]))
+}
+
+// What the turn-end check needs from a hook's `$`: state, a process, the plugin folder and the transcript.
+type CheckDollar = StateDollar & {
+  process: { run: (argv: readonly string[], init?: { timeoutMs?: number }) => Promise<{ exitCode: number; stdout: string }> }
+  plugin: { root: string }
+  ui: { log: (text: string) => unknown }
+}
+
+// Runs the rules checker over the files written this turn. Silent when nothing was written, the repository has
+// no rules file, or the files pass; otherwise a transcript line for the user and the findings for Claude's next prompt.
+const autoCheck = async ($: CheckDollar) => {
+  const files = await read($, touched)
+  await update($, touched, () => [])
+  if (!files.length) return
+  const checker = `${$.plugin.root}/skills/regulate/scripts/rules-check.mjs`
+  let out: { exitCode: number; stdout: string }
+  try {
+    out = await $.process.run(['node', checker, '--files', ...files, '--json'], { timeoutMs: 60000 })
+  } catch {
+    return
+  }
+  // 2: no rules file, or a problem in it; /egoist:regulate reports those when asked.
+  if (out.exitCode === 2) return
+  let failures: Failure[] = []
+  try {
+    failures = (JSON.parse(out.stdout) as { failures?: Failure[] }).failures ?? []
+  } catch {
+    return
+  }
+  const text = findingsText(failures)
+  await update($, findings, () => text)
+  if (text) $.ui.log(text)
 }
 
 export const register: Register = on => {
@@ -119,16 +171,17 @@ export const register: Register = on => {
       )
     }
 
+    // An action: ▶ in the accent + bold name; one press asks Claude to run the skill.
+    const action = (key: string, label: string, prompt: string, shown: string) => (
+      <Button key={key} label={label} plain onPress={() => void $.prompt.submit({ text: prompt })}>
+        <Text color={onColor} bold>▶</Text>
+        <Text bold color={ink}>{' ' + shown}</Text>
+      </Button>
+    )
+
     // As drawn in Figma "Dock / Band": the Helios bust (wide bands only) and the landing wordmark where the surface draws SVG,
     // or the wordmark in type with a UV cursor in the terminal.
     // × turns egoist off, which also takes the band away; /egoist turns it back on.
-    // The report button: one press writes the commit message, issue, work log note and today's summary.
-    const report = (
-      <Button key="report" label="Run report" plain onPress={() => void $.prompt.submit({ text: REPORT_PROMPT })}>
-        <Text color={onColor} bold>▶</Text>
-        <Text bold color={ink}>{' ' + (full ? 'Report' : 'Rep')}</Text>
-      </Button>
-    )
     // The images come from the plugin's assets folder; if they cannot be read the band falls back to type.
     const marks = rich ? await loadMarks((path, o) => $.fs.read(path, o) as never, $.plugin.root) : undefined
     const row = [
@@ -144,7 +197,8 @@ export const register: Register = on => {
         </Box>
       ),
       full && <Text key="div" color={V7.uv}>│</Text>,
-      report,
+      action('report', 'Run report', REPORT_PROMPT, full ? 'Report' : 'Rep'),
+      action('regulate', 'Run regulate', REGULATE_PROMPT, full ? 'Regulate' : 'Reg'),
       ...ROWS.map(r => toggle(r.key, r.label, full ? r.full : r.short)),
       <Button key="egoist" label="Turn egoist off" role="dismiss" plain dimColor onPress={() => flip($, 'egoist')}>
         <Text color={ink}>×</Text>
@@ -182,24 +236,44 @@ export const register: Register = on => {
   on('skill.prompt', async ($, e, next) => {
     const name = which(e.skill)
     if (!name) return next(e)
-    const raw = await read($, switches)
-    const s = live(raw)
-    if (!s[name]) return { text: offText(name, !raw.egoist) }
+    const s = live(await read($, switches))
+    if (!s[name]) return { text: offText(name) }
+    return next(e)
+  })
+
+  // Auto-check: note each file Claude writes, then check them when the turn ends.
+  on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     const out = await next(e)
-    if (name === 'report' && !s.regulate) {
-      return { ...out, text: `${out.text}\n\nNote: regulate is turned off in the egoist switches. Skip the rules check step.` }
-    }
+    await track($, e.file_path)
+    return out
+  })
+  on('tool.call', { tool: 'Write' }, async ($, e, next) => {
+    const out = await next(e)
+    await track($, e.file_path)
+    return out
+  })
+  on('tool.call', { tool: 'NotebookEdit' }, async ($, e, next) => {
+    const out = await next(e)
+    await track($, e.notebook_path)
     return out
   })
 
-  on('tool.call', { tool: 'Skill' }, async ($, e, next) => {
-    if (which(e.skill) !== 'regulate') return next(e)
+  // The main loop's turn end, once Claude has answered: subagents' writes are checked with the turn that spawned them.
+  on('turn.complete', async ($, e, next) => {
+    const out = await next(e)
+    if (e.agentId !== undefined || e.reason !== 'answer') return out
     const s = live(await read($, switches))
-    if (s.regulate && s.regulateAuto) return next(e)
-    return {
-      deny: s.regulate
-        ? 'egoist: regulate auto-check is turned off in the egoist switches. The user can run /egoist:regulate themselves.'
-        : 'egoist: regulate is turned off in the egoist switches.',
-    }
+    if (s.regulate && s.regulateAuto) await autoCheck($)
+    else await update($, touched, () => [])
+    return out
+  })
+
+  // The next prompt carries what the last check found, so Claude can fix it; the user saw it in the transcript.
+  on('prompt.submit', async ($, e, next) => {
+    const found = await read($, findings)
+    if (!found) return next(e)
+    await update($, findings, () => '')
+    const ask = `${found}\nThese break the repository's rules (CLAUDE.md, .claude/rules.json). Fix them in this turn unless the user says otherwise.`
+    return next({ ...e, context: [...(e.context ?? []), ask] })
   })
 }

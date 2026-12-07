@@ -1,6 +1,6 @@
 {
   "name": "egoist",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Writes the commit message, issue, work log note and one-line summary of the day in one go, and turns CLAUDE.md rules into automated checks.",
   "author": {
     "name": "Hojin Kang"

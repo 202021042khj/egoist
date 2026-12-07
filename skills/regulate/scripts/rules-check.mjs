@@ -6,6 +6,7 @@
 //   node rules-check.mjs                  check every file
 //   node rules-check.mjs --changed        only unpushed commits + working changes + new files
 //   node rules-check.mjs --changed main   only files changed since branching from main (--changed=main also works)
+//   node rules-check.mjs --files a.ts b.ts  only the files named (paths from the repository root, or absolute)
 //   node rules-check.mjs --rule <id>      a single rule
 //   node rules-check.mjs --list           list rules and whether each is automated
 //   node rules-check.mjs --json           machine-readable output
@@ -326,6 +327,24 @@ const listFiles = (root, isRepo, changed) => {
   return { files: unique([...set]), scope: base ? `changed since ${base}` : 'changed' }
 }
 
+/** The files named with --files, as paths from the root: outside the root, missing or not a file drops out, each once */
+export const givenFiles = (root, paths) => {
+  const seen = new Set()
+  return paths
+    .map((p) => path.relative(root, path.resolve(root, p)))
+    .filter((rel) => rel && !rel.startsWith('..') && !path.isAbsolute(rel))
+    .map((rel) => rel.split(path.sep).join('/'))
+    .filter((rel) => {
+      if (seen.has(rel)) return false
+      seen.add(rel)
+      try {
+        return fs.statSync(path.join(root, rel)).isFile()
+      } catch {
+        return false
+      }
+    })
+}
+
 const BINARY = /\.(png|jpe?g|gif|webp|avif|ico|bmp|svgz|woff2?|ttf|otf|eot|mp[34]|mov|webm|zip|gz|tgz|pdf|jar|class|exe|dll|so|dylib|lock)$/i
 const MAX_BYTES = 2 * 1024 * 1024
 const stripBom = (s) => (s.charCodeAt(0) === 0xfeff ? s.slice(1) : s)
@@ -350,7 +369,7 @@ const reader = (root) => {
   return read
 }
 
-const USAGE = 'Usage: node rules-check.mjs [--changed [ref]] [--rule <id>] [--list] [--json] [--config <path>] [--baseline]'
+const USAGE = 'Usage: node rules-check.mjs [--changed [ref] | --files <path>...] [--rule <id>] [--list] [--json] [--config <path>] [--baseline]'
 export const parseArgs = (argv) => {
   const o = {}
   const value = (i, name) => {
@@ -370,6 +389,11 @@ export const parseArgs = (argv) => {
       if (v !== undefined) o.changed = v
       else if (argv[i + 1] != null && !argv[i + 1].startsWith('-')) o.changed = argv[++i]
       else o.changed = true
+    } else if (k === '--files') {
+      // Every following argument up to the next option is a path
+      o.files = v !== undefined ? [v] : []
+      while (argv[i + 1] != null && !argv[i + 1].startsWith('--')) o.files.push(argv[++i])
+      if (!o.files.length) throw new Fail(`--files needs at least one path\n${USAGE}`)
     } else if (k === '--rule' || k === '--config') o[k.slice(2)] = v ?? value(i++, k)
     else throw new Fail(`Unknown argument: ${a}\n${USAGE}`)
   }
@@ -387,7 +411,8 @@ export const main = (argv = process.argv.slice(2)) => {
   const cfgPath = path.resolve(root, opt.config || '.claude/rules.json')
   if (!fs.existsSync(cfgPath))
     throw new Fail(`Rules file not found: ${path.relative(root, cfgPath) || cfgPath}. This repository has no rules yet; create them with /egoist:regulate init.`)
-  if (opt.baseline && (opt.changed || opt.rule)) throw new Fail('--baseline records every violation, so it cannot be combined with --changed or --rule')
+  if (opt.baseline && (opt.changed || opt.rule || opt.files)) throw new Fail('--baseline records every violation, so it cannot be combined with --changed, --files or --rule')
+  if (opt.files && opt.changed) throw new Fail('--files and --changed each pick the files to check; use one')
   let cfg
   try {
     cfg = JSON.parse(stripBom(fs.readFileSync(cfgPath, 'utf8')))
@@ -409,7 +434,7 @@ export const main = (argv = process.argv.slice(2)) => {
   const basePath = path.join(path.dirname(cfgPath), 'rules-baseline.json')
   const baseRel = path.relative(root, basePath).split(path.sep).join('/')
   // The baseline holds violating lines verbatim, so it is never checked itself
-  const listed = listFiles(root, Boolean(top), opt.changed)
+  const listed = opt.files ? { files: givenFiles(root, opt.files), scope: 'given files' } : listFiles(root, Boolean(top), opt.changed)
   const { scope } = listed
   const files = listed.files.filter((f) => f !== baseRel)
   const raw = runRules(rules, files, read)
@@ -434,7 +459,7 @@ export const main = (argv = process.argv.slice(2)) => {
     const applied = applyBaseline(raw, saved)
     results = applied.results
     // Entries outside a partial run's scope are not checked, so fixed is only known after a full run
-    baseline = { file: baseRel, hidden: applied.hidden, fixed: opt.changed || opt.rule ? null : applied.fixed }
+    baseline = { file: baseRel, hidden: applied.hidden, fixed: opt.changed || opt.rule || opt.files ? null : applied.fixed }
   }
 
   const checked = results.filter((r) => r.kind !== 'manual')

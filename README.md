@@ -8,7 +8,7 @@ A Claude Code plugin that writes your commit message, issue, work log and day su
 and turns the rules in your `CLAUDE.md` into checks that run in seconds.
 
 [![test](https://github.com/202021042khj/egoist/actions/workflows/test.yml/badge.svg)](https://github.com/202021042khj/egoist/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-0.3.0-7a5cff?labelColor=07060b)](.claude-plugin/plugin.json)
+[![version](https://img.shields.io/badge/version-0.4.0-7a5cff?labelColor=07060b)](.claude-plugin/plugin.json)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-c6ff00?labelColor=07060b)](https://code.claude.com/docs/en/plugins)
 [![license](https://img.shields.io/badge/license-MIT-ecebe6?labelColor=07060b)](LICENSE)
 
@@ -72,6 +72,7 @@ Update with `claude plugin marketplace update egoist`, then `claude plugin updat
 - rules with a pattern are checked by a dependency-free script
 - the rest are checked by Claude
 - a baseline lets an old repository adopt rules without fixing everything first
+- the dock's auto-check checks the files Claude wrote at the end of each turn
 
 `check` · `sync` · `init` · `hook`
 
@@ -84,7 +85,7 @@ It never commits, pushes or opens issues on its own. It writes text and commands
 ## The dock
 
 <div align="center">
-<img src="assets/readme/dock.png" alt="The egoist dock: the Helios mark, the egoist wordmark, the Report button, the Regulate and Auto-check switches, and a close button" width="469">
+<img src="assets/readme/dock.png" alt="The egoist dock: the Helios mark, the egoist wordmark, the Report and Regulate buttons, the Auto-check switch, and a close button" width="469">
 </div>
 
 While egoist is on, a thin dock sits above the prompt in the Claude desktop app, VS Code and mobile (the terminal draws it in type).
@@ -92,27 +93,28 @@ While egoist is on, a thin dock sits above the prompt in the Claude desktop app,
 | | |
 |---|---|
 | **▶ Report** | Runs report with `all`: commit message, issue, work log note and today's summary in one press |
-| **◆ Regulate** | Turns `/egoist:regulate` on or off; off, report also skips its rules check |
-| **◆ Auto-check** | Lets Claude start regulate on its own when it wraps up work; off, only you can run it |
+| **▶ Regulate** | Runs a full rules check (`/egoist:regulate check`) in one press |
+| **◆ Auto-check** | On, every turn in which Claude wrote files ends with a rules check of just those files. Violations show in the transcript and go to Claude with your next prompt, to fix them. Silent when the files pass or the repository has no `.claude/rules.json` |
 | **×** | Turns egoist off and takes the dock away; `/egoist` brings it back |
 
-On is a filled ◆ and a bold name, off a hollow ◇ and a dim name. In a narrow window the dock drops the mark and shortens the names (Rep · Reg · Auto), and wraps when still too narrow. The switches are saved across sessions.
+Auto-check on is a filled ◆ and a bold name, off a hollow ◇ and a dim name. In a narrow window the dock drops the mark and shortens the names (Rep · Reg · Auto), and wraps when still too narrow. The switch is saved across sessions.
 
-Report is always on while egoist is on. When Claude runs `git commit`, egoist sends it to `/egoist:report commit` first, so every commit message follows your report settings.
+Report and regulate are always on while egoist is on. When Claude runs `git commit`, egoist sends it to `/egoist:report commit` first, so every commit message follows your report settings.
 
 > [!NOTE]
 > The dock needs a Claude Code version that loads plugin hooks modules (`hooks/register.tsx`). On older versions the two commands still work, without the dock.
 
 ## What egoist does on its own
 
-egoist's hooks module acts only in these places, and only while egoist is on. Turning egoist off (× or `/egoist`) stops all of them.
+egoist's hooks module acts only in these places, and only while egoist is on. Turning egoist off (× or `/egoist`) stops all of them, and both commands then refuse with a one-line note.
 
 | When | What egoist does | Why |
 |---|---|---|
 | Claude is about to run `git commit` | Stops that one command and asks Claude to write the message with `/egoist:report commit` first, then commit with `git commit -F <message file>`. Commits that already use that file, and `git commit --amend --no-edit`, go through untouched | So every commit message follows your report settings |
 | You press **▶ Report** | Sends one prompt in your place: *Run the egoist:report skill with "all": the commit message, issue, work log note and today's summary.* | The button is the request; nothing is sent without the press |
-| Claude starts `/egoist:regulate` by itself | Lets it through only while regulate and auto-check are on | Auto-check is your choice |
-| `/egoist:report` or `/egoist:regulate` runs | Refuses with a one-line note while that part is turned off | Switches mean what they say |
+| You press **▶ Regulate** | Sends one prompt in your place: *Run the egoist:regulate skill with "check": a full rules check of this repository.* | The button is the request; nothing is sent without the press |
+| Claude edits or writes a file (Edit, Write, NotebookEdit) | Notes the file's path, in memory, for this session | So auto-check knows what to check |
+| A turn ends in which Claude wrote files, with auto-check on | Runs the bundled checker (`node rules-check.mjs --files <those files> --json`) on your machine. Violations become a transcript line and context for Claude with your next prompt | Auto-check is your choice; it reads only the files Claude wrote |
 | A session starts | Registers `/egoist`, reads the saved switches, and reads the dock's images from `assets/` | |
 
 It never approves tool calls, never changes Claude Code's permission settings, and never runs on its own timer. It makes no network requests; see [PRIVACY.md](PRIVACY.md).
@@ -202,6 +204,7 @@ node scripts/rules-check.mjs --changed
 | (none) | every file (`/egoist:regulate check` is a full check too) |
 | `--changed` | unpushed commits + working changes + new files |
 | `--changed main` | files changed since branching from `main` (without an upstream, `--changed` also falls back to origin's default branch, main or master) |
+| `--files <path>...` | only the files named (from the repository root, or absolute); the dock's auto-check uses this |
 | `--rule <id>` | a single rule |
 | `--list` | list rules (✓ automated · `·` manual) |
 | `--json` | machine-readable output |

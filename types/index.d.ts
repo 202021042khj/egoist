@@ -2,6 +2,6 @@ export type Switches = { egoist: boolean; report: boolean; regulate: boolean; re
 
 declare module 'claude-code' {
   interface PluginState {
-    egoist: { switches: Shaped<Switches> }
+    egoist: { switches: Shaped<Switches>; touched: string[]; findings: string }
   }
 }

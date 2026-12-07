@@ -7,7 +7,7 @@ import path from 'node:path'
 import { after, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { applyBaseline, checkText, globToRegExp, makeBaseline, missingDocs, ruleMatchesPath, runRules, validateConfig } from '../skills/regulate/scripts/rules-check.mjs'
+import { applyBaseline, checkText, givenFiles, globToRegExp, makeBaseline, missingDocs, ruleMatchesPath, runRules, validateConfig } from '../skills/regulate/scripts/rules-check.mjs'
 
 const SCRIPT = fileURLToPath(new URL('../skills/regulate/scripts/rules-check.mjs', import.meta.url))
 
@@ -165,6 +165,14 @@ describe('baseline', () => {
   })
 })
 
+describe('givenFiles', () => {
+  it('keeps existing files under the root, once each, with forward slashes', () => {
+    const root = path.dirname(fileURLToPath(import.meta.url))
+    const me = path.basename(fileURLToPath(import.meta.url))
+    assert.deepEqual(givenFiles(root, [me, path.join(root, me), 'nope.ts', '../x.ts', '.']), [me])
+  })
+})
+
 describe('missingDocs', () => {
   it('ignores whitespace and backtick differences, reports a vanished sentence', () => {
     const docs = '- Do not use the `\'use client\'` or  `\'use server\'`\ndirectives'
@@ -279,6 +287,22 @@ describe('CLI', () => {
     assert.equal(run(dir).code, 1)
     fs.rmSync(path.join(dir, 'src/pages/old.tsx'))
     assert.equal(run(dir).code, 0)
+  })
+
+  it('--files checks only the files named; missing and outside paths drop out', () => {
+    const dir = repo()
+    writeRules(dir, [hookRule])
+    fs.writeFileSync(path.join(dir, 'src/A.ts'), 'const useA = 1\n')
+    fs.writeFileSync(path.join(dir, 'src/B.ts'), 'const useB = 1\n')
+    const r = run(dir, ['--files', 'src/B.ts', path.join(dir, 'src', 'B.ts'), 'src/gone.ts', '../elsewhere.ts', '--json'])
+    assert.equal(r.code, 1, r.out)
+    const out = JSON.parse(r.out)
+    assert.equal(out.summary.scope, 'given files')
+    assert.equal(out.summary.files, 1)
+    assert.deepEqual(out.failures[0].violations.map((v) => v.file), ['src/B.ts'])
+    assert.equal(run(dir, ['--files', 'src/gone.ts']).code, 0)
+    assert.equal(run(dir, ['--files']).code, 2)
+    assert.equal(run(dir, ['--files', 'src/A.ts', '--changed']).code, 2)
   })
 
   it('without upstream, includes commits since branching from main; an unknown base exits 2', () => {
